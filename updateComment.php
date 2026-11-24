@@ -8,6 +8,9 @@
         header("Location: ./login.php"); exit();
     }
 
+    // le formulaire doit contenir le bon jeton (protection CSRF)
+    checkCsrf();
+
     if (isset($_POST['id']) && isset($_POST['content']) && trim($_POST['content']) != '') {
         try {
             $pdo = new PDO($dsn, $user, $pass, $options);

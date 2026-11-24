@@ -7,9 +7,17 @@
         header("Location: ./login.php"); exit();
     }
 
-    if (isset($_GET['id'])){
-        $pdo = new PDO($dsn, $user, $pass, $options);
-        deleteTask($pdo, $_GET['id'], $_SESSION['id']);
+    // suppression seulement en POST avec le bon jeton (protection CSRF)
+    checkCsrf();
+
+    if (isset($_POST['id'])){
+        try {
+            $pdo = new PDO($dsn, $user, $pass, $options);
+            deleteTask($pdo, $_POST['id'], $_SESSION['id']);
+        } catch (\PDOException $e) {
+            error_log($e->getMessage());
+            die("Erreur de connexion à la base de données.");
+        }
     }
     header("Location: ./index.php"); exit(); //redirige vers index pour mettre à jour direct la page
 ?>

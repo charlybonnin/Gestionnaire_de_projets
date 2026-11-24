@@ -12,6 +12,7 @@ if (isset($_GET['inscrit'])) {
 ?>
 
 <form action="sendLogin.php" method="post">
+    <?= csrfField() ?>
     <div class="form">
         <label for="login">login</label>
         <input type="text" name="login" id="login" required />

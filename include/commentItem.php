@@ -21,6 +21,7 @@
     <?php if ($editCommentId == $c['id'] && canEditComment($c)) { ?>
         <!-- formulaire de modification -->
         <form action="updateComment.php" method="post">
+            <?= csrfField() ?>
             <input type="hidden" name="id" value="<?= $c['id'] ?>" />
             <div class="form">
                 <textarea name="content" required><?= htmlspecialchars($c['content']) ?></textarea>
@@ -37,7 +38,11 @@
                 <a href="./task.php?id=<?= $task['id'] ?>&editComment=<?= $c['id'] ?>#comment-<?= $c['id'] ?>">Modifier</a>
             <?php } ?>
             <?php if (canDeleteComment($c)) { ?>
-                <a href="./deleteComment.php?id=<?= $c['id'] ?>" onclick="return confirm('<?= $estReponse ? 'Supprimer cette réponse ?' : 'Supprimer ce commentaire et ses réponses ?' ?>')">Supprimer</a>
+                <form action="deleteComment.php" method="post" class="inline-form" onsubmit="return confirm('<?= $estReponse ? 'Supprimer cette réponse ?' : 'Supprimer ce commentaire et ses réponses ?' ?>')">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="id" value="<?= $c['id'] ?>" />
+                    <button type="submit" class="link-button">Supprimer</button>
+                </form>
             <?php } ?>
         </p>
     <?php } ?>

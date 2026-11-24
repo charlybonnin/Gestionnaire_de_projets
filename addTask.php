@@ -8,6 +8,7 @@ if (!isset($_SESSION['id'])) {
 ?>
 
 <form action="sendTask.php" method="post">
+    <?= csrfField() ?>
     <div class="form">
         <label for="title">titre</label>
         <input type="text" name="title" id="title" maxlength="150" required />

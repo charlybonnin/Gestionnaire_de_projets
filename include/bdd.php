@@ -1,13 +1,20 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+// true = on affiche les erreurs PHP à l'écran (pratique pour développer)
+// false = on les cache à l'utilisateur et on les écrit seulement dans le journal (à mettre en production)
+$modeDev = false;
+
+ini_set('display_errors', $modeDev ? 1 : 0);
+ini_set('display_startup_errors', $modeDev ? 1 : 0);
+ini_set('log_errors', 1);
 error_reporting(E_ALL);
+
+require_once(__DIR__.'/securite.php');   // fonctions CSRF
 
 $host = '127.0.0.1';
 $db   = 'mon_app';
 $user = 'root';
 $pass = 'root';
-$charset = 'utf8mb4';                 
+$charset = 'utf8mb4';
 $dsn = "mysql:host=$host;dbname=$db;charset=$charset";
 
 $options = [

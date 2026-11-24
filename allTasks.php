@@ -115,7 +115,12 @@
                 <!-- on peut supprimer seulement ses propres taches -->
                 <td>
                     <?php if ($task['user_id'] == $_SESSION['id']) { ?>
-                        <a href="./deleteTask.php?id=<?= $task['id'] ?>">supprimer</a>
+                        <!-- formulaire POST + jeton au lieu d'un simple lien (protection CSRF) -->
+                        <form action="deleteTask.php" method="post" class="inline-form" onsubmit="return confirm('Supprimer cette tâche ?')">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="id" value="<?= $task['id'] ?>" />
+                            <button type="submit" class="link-button">supprimer</button>
+                        </form>
                     <?php } ?>
                 </td>
             </tr>

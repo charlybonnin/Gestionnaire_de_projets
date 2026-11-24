@@ -61,7 +61,11 @@ $nbReponses = count($comments) - count($threads);
             <tr><td>Modifiée le</td><td><?= date('d/m/Y H:i', strtotime($task['updated_at'])) ?></td></tr>
         </table>
         <?php if ($isOwner) { ?>
-            <p><a href="./deleteTask.php?id=<?= $task['id'] ?>">Supprimer la tâche</a></p>
+            <form action="deleteTask.php" method="post" onsubmit="return confirm('Supprimer cette tâche ?')">
+                <?= csrfField() ?>
+                <input type="hidden" name="id" value="<?= $task['id'] ?>" />
+                <button type="submit" class="link-button">Supprimer la tâche</button>
+            </form>
         <?php } ?>
     </aside>
 
@@ -82,6 +86,7 @@ $nbReponses = count($comments) - count($threads);
             <?php } else { ?>
                 <!-- formulaire de modification -->
                 <form action="updateTask.php" method="post">
+                    <?= csrfField() ?>
                     <input type="hidden" name="id" value="<?= $task['id'] ?>" />
                     <div class="form">
                         <label for="title">titre</label>
@@ -143,6 +148,7 @@ $nbReponses = count($comments) - count($threads);
                             <?php if ($replyToId == $comment['id']) { ?>
                                 <!-- formulaire de réponse (différent de l'ajout d'un commentaire) -->
                                 <form action="sendComment.php" method="post" class="reply-form" id="reply-form">
+                                    <?= csrfField() ?>
                                     <input type="hidden" name="task_id" value="<?= $task['id'] ?>" />
                                     <input type="hidden" name="parent_id" value="<?= $comment['id'] ?>" />
                                     <div class="form">
@@ -160,6 +166,7 @@ $nbReponses = count($comments) - count($threads);
 
             <!-- ajouter un commentaire -->
             <form action="sendComment.php" method="post">
+                <?= csrfField() ?>
                 <input type="hidden" name="task_id" value="<?= $task['id'] ?>" />
                 <div class="form">
                     <label for="content">Ajouter un commentaire</label>

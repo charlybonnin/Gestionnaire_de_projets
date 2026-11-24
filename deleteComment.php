@@ -8,10 +8,13 @@
         header("Location: ./login.php"); exit();
     }
 
-    if (isset($_GET['id'])) {
+    // suppression seulement en POST avec le bon jeton (protection CSRF)
+    checkCsrf();
+
+    if (isset($_POST['id'])) {
         try {
             $pdo = new PDO($dsn, $user, $pass, $options);
-            $comment = selectCommentById($pdo, $_GET['id']);
+            $comment = selectCommentById($pdo, $_POST['id']);
 
             // l'auteur ou un admin peut supprimer le commentaire
             if ($comment && canDeleteComment($comment)) {

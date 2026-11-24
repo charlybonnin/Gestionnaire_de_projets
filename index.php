@@ -6,7 +6,8 @@ if (!isset($_SESSION['id'])) {
     header("Location: ./login.php"); exit();
 }
 
-echo '<p>Connecté en tant que '.$_SESSION['username'].' <a href="./logout.php">Se déconnecter</a></p>';
+// htmlspecialchars : le login vient de l'utilisateur, on l'échappe pour éviter une faille XSS
+echo '<p>Connecté en tant que '.htmlspecialchars($_SESSION['username']).' <a href="./logout.php">Se déconnecter</a></p>';
 
 include('allTasks.php');
 

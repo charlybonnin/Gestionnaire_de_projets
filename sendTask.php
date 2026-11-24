@@ -7,11 +7,16 @@
         header("Location: ./login.php"); exit();
     }
 
+    // le formulaire doit contenir le bon jeton (protection CSRF)
+    checkCsrf();
+
     // on vérifie que le formulaire a bien été envoyé
-    if (isset($_POST['title']) && $_POST['title'] != '') {
+    // titre obligatoire et 150 caractères max (taille de la colonne en base)
+    $title = trim($_POST['title'] ?? '');
+    if ($title != '' && mb_strlen($title) <= 150) {
         try {
             $pdo = new PDO($dsn, $user, $pass, $options);
-            addTask($pdo, $_SESSION['id'], $_POST['title'], $_POST['description']);
+            addTask($pdo, $_SESSION['id'], $title, $_POST['description'] ?? '');
         } catch (\PDOException $e) {
             error_log($e->getMessage());
             die("Erreur de connexion à la base de données.");

@@ -2,6 +2,9 @@
     session_start();
     include("./include/bdd.php");
 
+    // le formulaire doit contenir le bon jeton (protection CSRF)
+    checkCsrf();
+
     // on vérifie que le formulaire a bien été envoyé
     if (isset($_POST['login']) && isset($_POST['password'])) {
         $login = $_POST['login'];
@@ -14,13 +17,12 @@
             $req = $pdo->prepare($sql);                             // Prépare la requête avant envoi
             $req->execute(['login' => $login]);                     // Execute la requête
             $utilisateur = $req->fetch();                           // Récupère l'utilisateur (ou false si il existe pas)
-        //    echo  "SELECT * FROM users WHERE username = $login";
 
-       // print_r($utilisateur);
-
-        // echo password_verify($password, $utilisateur['password']);
             // le mot de passe est hashé dans la base donc on utilise password_verify
             if ($utilisateur && password_verify($password, $utilisateur['password'])) {
+                // nouvel identifiant de session à la connexion (protection contre la fixation de session)
+                session_regenerate_id(true);
+
                 $_SESSION['id'] = $utilisateur['id'];
                 $_SESSION['username'] = $utilisateur['username'];
                 $_SESSION['role_id'] = $utilisateur['role_id'];
