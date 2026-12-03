@@ -4,34 +4,89 @@
     $statuts = getStatuts();
     $priorites = [1 => 'Basse', 2 => 'Normale', 3 => 'Haute'];
 
+    // [E6] lit un paramètre de l'URL : renvoie '' s'il est absent ou si ce n'est pas un texte
+    // (ex : "?sort[]=x" envoie un tableau, qui ferait planter PHP plus loin)
+    function paramGet($nom){
+        return isset($_GET[$nom]) && is_string($_GET[$nom]) ? $_GET[$nom] : '';
+    }
+
     // on récupère les filtres envoyés par le formulaire (méthode GET, donc dans l'URL)
     // on garde seulement les valeurs autorisées
+    // [E6] on passe par paramGet() au lieu de $_GET directement
     $filtres = [
-        'priority'  => isset($priorites[$_GET['priority'] ?? '']) ? (int)$_GET['priority'] : '',
-        'status'    => isset($statuts[$_GET['status'] ?? '']) ? $_GET['status'] : '',
-        'user_id'   => isAdmin() && ctype_digit($_GET['user_id'] ?? '') ? (int)$_GET['user_id'] : '',   // filtre réservé à l'admin
-        'date_from' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date_from'] ?? '') ? $_GET['date_from'] : '',
-        'date_to'   => preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date_to'] ?? '') ? $_GET['date_to'] : '',
+        'priority'  => isset($priorites[paramGet('priority')]) ? (int)paramGet('priority') : '',
+        'status'    => isset($statuts[paramGet('status')]) ? paramGet('status') : '',
+        'user_id'   => isAdmin() && ctype_digit(paramGet('user_id')) ? (int)paramGet('user_id') : '',   // filtre réservé à l'admin
+        'date_from' => preg_match('/^\d{4}-\d{2}-\d{2}$/', paramGet('date_from')) ? paramGet('date_from') : '',
+        'date_to'   => preg_match('/^\d{4}-\d{2}-\d{2}$/', paramGet('date_to')) ? paramGet('date_to') : '',
     ];
     // est-ce qu'au moins un filtre est rempli ?
     $filtreActif = count(array_filter($filtres)) > 0;
 
+    // ===== [E6] TRI : lecture des paramètres ?sort= et ?order= =====
+    // on accepte seulement les valeurs de la liste blanche, sinon tri par N° croissant
+    $tri  = array_key_exists(paramGet('sort'), getColonnesTri()) ? paramGet('sort') : 'id';
+    $sens = paramGet('order') === 'desc' ? 'desc' : 'asc';
+    // ===== fin [E6] =====
+
+    // ===== [E6] PAGINATION : lecture des paramètres ?limit= et ?page= =====
+    // 10, 20 ou 30 taches par page (10 par défaut), page = nombre entier
+    $choixParPage = [10, 20, 30];
+    $parPage = in_array((int)paramGet('limit'), $choixParPage) ? (int)paramGet('limit') : 10;
+    $page = ctype_digit(paramGet('page')) ? (int)paramGet('page') : 1;
+    // ===== fin [E6] =====
+
     try {
         $pdo = new PDO($dsn, $user, $pass, $options);
 
+        // ===== [E6] PAGINATION : calcul du nombre de pages et de l'offset =====
+        // on compte d'abord pour savoir combien il y a de pages
+        $total = countTasksFiltered($pdo, $filtres, $_SESSION['id']);
+        $nbPages = max(1, (int)ceil($total / $parPage));
+        $page = min(max(1, $page), $nbPages);          // page hors limites (ex : page=99) -> ramenée dans les limites
+        $offset = ($page - 1) * $parPage;              // ex : page 3 avec 20 par page -> on saute les 40 premières
+        // ===== fin [E6] =====
+
         // l'admin voit les taches de tout le monde, les autres seulement les leurs (géré dans la fonction)
-        $result = selectTasksFiltered($pdo, $filtres, $_SESSION['id']);
+        // [E6] on envoie en plus le tri, le sens, le nombre par page et l'offset
+        $result = selectTasksFiltered($pdo, $filtres, $_SESSION['id'], $tri, $sens, $parPage, $offset);
         $personnes = isAdmin() ? selectTaskOwners($pdo) : [];
     } catch (\PDOException $e) {
         error_log($e->getMessage());
         die("Erreur de connexion à la base de données.");
     }
+
+    // ===== [E6] LIENS : garder les filtres, le tri et la page d'un clic à l'autre =====
+    // construit un lien vers la liste à partir de l'URL actuelle ($_GET)
+    // $changements = ce qu'on veut modifier, ex : ['page' => 3]
+    // http_build_query() fabrique "cle=valeur&cle2=valeur2" en encodant les caractères spéciaux
+    function urlListe($changements){
+        return './index.php?'.http_build_query(array_merge($_GET, $changements));
+    }
+
+    // en-tête de colonne cliquable pour trier
+    // 1er clic : croissant, 2e clic sur la même colonne : décroissant ; la flèche montre le tri en cours
+    // on revient à la page 1 quand on change de tri
+    function lienTri($cle, $texte, $tri, $sens){
+        $actif = $tri === $cle;
+        $nouveauSens = ($actif && $sens === 'asc') ? 'desc' : 'asc';
+        $fleche = $actif ? ($sens === 'asc' ? ' ▲' : ' ▼') : ' <span class="sort-hint">↕</span>';
+        $titre = $actif && $sens === 'asc' ? 'Trier par ordre décroissant' : 'Trier par ordre croissant';
+        // htmlspecialchars : le lien contient des valeurs de l'URL -> on l'échappe (protection XSS)
+        return '<a href="'.htmlspecialchars(urlListe(['sort' => $cle, 'order' => $nouveauSens, 'page' => 1])).'"'
+             .' class="sort-link'.($actif ? ' sort-active' : '').'" title="'.$titre.'">'.$texte.$fleche.'</a>';
+    }
+    // ===== fin [E6] =====
 ?>
 
 <a href="./addTask.php">Ajouter une tache</a>
 
 <!-- filtres : on peut en remplir plusieurs, ils se cumulent -->
 <form method="get" action="./index.php" class="filters">
+    <!-- [E6] champs cachés : on garde le tri choisi quand on filtre (la page, elle, revient à 1) -->
+    <input type="hidden" name="sort" value="<?= $tri ?>" />
+    <input type="hidden" name="order" value="<?= $sens ?>" />
+
     <div class="form">
         <label for="f-priority">Priorité</label>
         <select name="priority" id="f-priority">
@@ -74,6 +129,18 @@
         <input type="date" name="date_to" id="f-to" value="<?= $filtres['date_to'] ?>" />
     </div>
 
+    <!-- [E6] PAGINATION : choix du nombre de taches par page -->
+    <div class="form">
+        <label for="f-limit">Afficher</label>
+        <!-- onchange : la liste se met à jour dès qu'on change la valeur, sans cliquer sur Filtrer -->
+        <select name="limit" id="f-limit" onchange="this.form.submit()">
+            <?php foreach ($choixParPage as $nb) { ?>
+                <option value="<?= $nb ?>" <?= $parPage === $nb ? 'selected' : '' ?>><?= $nb ?> par page</option>
+            <?php } ?>
+        </select>
+    </div>
+    <!-- fin [E6] -->
+
     <div class="filters-actions">
         <input type="submit" value="Filtrer" />
         <?php if ($filtreActif) { ?>
@@ -82,29 +149,39 @@
     </div>
 </form>
 
+<!-- [E6] PAGINATION : position dans la liste, ex "Tâches 11 à 20 sur 25" -->
 <p class="filters-count">
-    <?= count($result) ?> tâche<?= count($result) > 1 ? 's' : '' ?><?= $filtreActif ? ' correspondant aux filtres' : '' ?>
+    <?php if ($total > 0) { ?>
+        Tâches <?= $offset + 1 ?> à <?= $offset + count($result) ?> sur <?= $total ?><?= $filtreActif ? ' correspondant aux filtres' : '' ?>
+    <?php } ?>
 </p>
 
-<?php if (count($result) == 0) { ?>
-    <p>Aucune tâche ne correspond à ces filtres.</p>
+<?php if ($total == 0) { ?>
+    <p><?= $filtreActif ? 'Aucune tâche ne correspond à ces filtres.' : 'Aucune tâche pour le moment.' ?></p>
 <?php } else { ?>
     <table style="border:solid 1px #111">
         <tr>
+            <!-- [E6] TRI : en-têtes cliquables (N°, Statut, Début) -->
+            <th><?= lienTri('id', 'N°', $tri, $sens) ?></th>
             <th>Titre</th>
             <th>Description</th>
-            <th>Statut</th>
+            <th><?= lienTri('statut', 'Statut', $tri, $sens) ?></th>
             <th>Priorité</th>
+            <th><?= lienTri('debut', 'Début', $tri, $sens) ?></th>
             <th>Échéance</th>
             <?php if (isAdmin()) { ?><th>Personne</th><?php } ?>
             <th></th>
         </tr>
         <?php foreach ($result as $task) { ?>
             <tr style="border:solid 1px #111">
+                <!-- [E6] N° sans trous (calculé dans selectTasksFiltered), le lien utilise toujours le vrai id -->
+                <td><?= $task['numero'] ?></td>
                 <td><a href="./task.php?id=<?= $task['id'] ?>"><?= htmlspecialchars($task['title']) ?></a></td>
                 <td><?= htmlspecialchars($task['description'] ?? '') ?></td>
                 <td><?= $statuts[$task['status']] ?></td>
                 <td><?= $priorites[$task['priority']] ?? $task['priority'] ?></td>
+                <!-- [E6] date de début ("-" si la tache n'a pas encore commencé) -->
+                <td><?= $task['start_date'] ? date('d/m/Y', strtotime($task['start_date'])) : '-' ?></td>
                 <td><?= $task['due_date'] ? date('d/m/Y', strtotime($task['due_date'])) : '-' ?></td>
 
                 <?php if (isAdmin()) { ?>
@@ -126,4 +203,33 @@
             </tr>
         <?php } ?>
     </table>
+
+    <!-- ===== [E6] PAGINATION : barre « Précédent 1 2 3 Suivant » (affichée seulement s'il y a plus d'une page) ===== -->
+    <?php if ($nbPages > 1) { ?>
+        <nav class="pagination" aria-label="Pages">
+            <!-- "Précédent" désactivé sur la première page -->
+            <?php if ($page > 1) { ?>
+                <a href="<?= htmlspecialchars(urlListe(['page' => $page - 1])) ?>">« Précédent</a>
+            <?php } else { ?>
+                <span class="disabled">« Précédent</span>
+            <?php } ?>
+
+            <!-- un lien par page, la page courante est mise en évidence -->
+            <?php for ($i = 1; $i <= $nbPages; $i++) { ?>
+                <?php if ($i == $page) { ?>
+                    <span class="current" aria-current="page"><?= $i ?></span>
+                <?php } else { ?>
+                    <a href="<?= htmlspecialchars(urlListe(['page' => $i])) ?>"><?= $i ?></a>
+                <?php } ?>
+            <?php } ?>
+
+            <!-- "Suivant" désactivé sur la dernière page -->
+            <?php if ($page < $nbPages) { ?>
+                <a href="<?= htmlspecialchars(urlListe(['page' => $page + 1])) ?>">Suivant »</a>
+            <?php } else { ?>
+                <span class="disabled">Suivant »</span>
+            <?php } ?>
+        </nav>
+    <?php } ?>
+    <!-- ===== fin [E6] ===== -->
 <?php } ?>

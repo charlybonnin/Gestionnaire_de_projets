@@ -149,6 +149,49 @@ tr:hover {
     margin-bottom: 0;
 }
 
+/* ===== [E6] TRI : en-têtes de colonnes cliquables ===== */
+.sort-link {
+    color: var(--black-color);
+    white-space: nowrap;
+}
+.sort-link.sort-active {
+    color: var(--bg2-color);
+}
+.sort-hint {
+    color: var(--lightgrey-color);     /* petite flèche discrète sur les colonnes triables pas encore triées */
+}
+
+/* ===== [E6] PAGINATION : barre « Précédent 1 2 3 Suivant » ===== */
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    margin: 16px 0;
+}
+.pagination a,
+.pagination span {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background-color: white;
+}
+.pagination a:hover {
+    background-color: var(--bg2-color);
+    color: white;
+    text-decoration: none;
+}
+.pagination .current {
+    background-color: var(--bg2-color);
+    border-color: var(--bg2-color);
+    color: white;
+    font-weight: bold;
+}
+.pagination .disabled {
+    color: var(--lightgrey-color);
+}
+/* ===== fin [E6] ===== */
+
 /* page détail d'une tache : infos à gauche, récap + commentaires au milieu */
 .task-page {
     display: grid;

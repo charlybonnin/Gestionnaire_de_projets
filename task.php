@@ -56,6 +56,8 @@ $nbReponses = count($comments) - count($threads);
             <tr><td>Propriétaire</td><td><?= htmlspecialchars($task['username']) ?></td></tr>
             <tr><td>Statut</td><td><?= $statuts[$task['status']] ?></td></tr>
             <tr><td>Priorité</td><td><?= $priorites[$task['priority']] ?? $task['priority'] ?></td></tr>
+            <!-- [E6] date de début : remplie automatiquement au passage "En cours" -->
+            <tr><td>Commencée le</td><td><?= $task['start_date'] ? date('d/m/Y H:i', strtotime($task['start_date'])) : 'Pas encore commencée' ?></td></tr>
             <tr><td>Échéance</td><td><?= $task['due_date'] ? date('d/m/Y', strtotime($task['due_date'])) : '-' ?></td></tr>
             <tr><td>Créée le</td><td><?= date('d/m/Y H:i', strtotime($task['created_at'])) ?></td></tr>
             <tr><td>Modifiée le</td><td><?= date('d/m/Y H:i', strtotime($task['updated_at'])) ?></td></tr>
