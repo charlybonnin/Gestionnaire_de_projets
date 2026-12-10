@@ -10,6 +10,7 @@
  * Pour l'instant les méthodes qui parlent à la base reçoivent $pdo en paramètre.
  * Quand on créera l'objet BDD, on remplacera $pdo par cet objet, sans changer le reste.
  * Quand on créera l'objet User, isAdmin() et $_SESSION seront remplacés par un User.
+ * Une tâche appartient à un projet (objet Projet) grâce à l'attribut $projectId.
  */
 class Tache
 {
@@ -43,6 +44,7 @@ class Tache
     // ===================================================================
     private $id = null;
     private $userId = null;         // propriétaire de la tâche (deviendra un objet User plus tard)
+    private $projectId = null;      // projet de la tâche (id de la table projects) ou null
     private $title = '';
     private $description = '';
     private $status = 'new';
@@ -54,6 +56,7 @@ class Tache
 
     // infos qui viennent des jointures, seulement pour l'affichage
     private $username = null;       // nom du propriétaire
+    private $projectName = null;    // nom du projet
     private $numero = null;         // N° affiché sans trous dans la liste
 
     // nouvelle tâche (pas encore en base)
@@ -69,6 +72,7 @@ class Tache
     {
         $t = new Tache((int)$ligne['user_id'], $ligne['title'], $ligne['description'] ?? '');
         $t->id = (int)$ligne['id'];
+        $t->projectId = $ligne['project_id'] !== null ? (int)$ligne['project_id'] : null;
         $t->status = $ligne['status'];
         $t->priority = (int)$ligne['priority'];
         $t->dueDate = $ligne['due_date'];
@@ -76,6 +80,7 @@ class Tache
         $t->createdAt = $ligne['created_at'];
         $t->updatedAt = $ligne['updated_at'];
         $t->username = $ligne['username'] ?? null;
+        $t->projectName = $ligne['project_name'] ?? null;
         $t->numero = isset($ligne['numero']) ? (int)$ligne['numero'] : null;
         return $t;
     }
@@ -128,9 +133,14 @@ class Tache
     // CREATE : enregistre une nouvelle tâche, renvoie son id
     public function ajouter($pdo)
     {
-        $sql = "INSERT INTO tasks (user_id, title, description) VALUES (:user_id, :title, :description)";
+        $sql = "INSERT INTO tasks (user_id, project_id, title, description) VALUES (:user_id, :project_id, :title, :description)";
         $req = $pdo->prepare($sql);
-        $req->execute(['user_id' => $this->userId, 'title' => $this->title, 'description' => $this->description]);
+        $req->execute([
+            'user_id'     => $this->userId,
+            'project_id'  => $this->projectId,
+            'title'       => $this->title,
+            'description' => $this->description,
+        ]);
         $this->id = (int)$pdo->lastInsertId();
         return $this->id;
     }
@@ -138,11 +148,12 @@ class Tache
     // UPDATE : enregistre les modifications (seulement si $userId est le propriétaire)
     public function modifier($pdo, $userId)
     {
-        $sql = "UPDATE tasks SET title = :title, description = :description, status = :status,
+        $sql = "UPDATE tasks SET project_id = :project_id, title = :title, description = :description, status = :status,
                 priority = :priority, due_date = :due_date, start_date = :start_date
                 WHERE id = :id AND user_id = :user_id";
         $req = $pdo->prepare($sql);
         $req->execute([
+            'project_id'  => $this->projectId,
             'title'       => $this->title,
             'description' => $this->description,
             'status'      => $this->status,
@@ -166,9 +177,10 @@ class Tache
     // l'admin peut voir toutes les tâches, les autres seulement les leurs
     public static function trouver($pdo, $id, $userId, $estAdmin)
     {
-        $sql = "SELECT tasks.*, users.username
+        $sql = "SELECT tasks.*, users.username, projects.name AS project_name
                 FROM tasks
                 JOIN users ON users.id = tasks.user_id
+                LEFT JOIN projects ON projects.id = tasks.project_id
                 WHERE tasks.id = :id";
         $params = ['id' => $id];
         if (!$estAdmin) {
@@ -186,7 +198,7 @@ class Tache
     // ===================================================================
 
     // [E6] construction du WHERE commune au comptage et à l'affichage (mêmes filtres, mêmes droits)
-    // $filtres peut contenir : priority, status, user_id (admin seulement), date_from, date_to
+    // $filtres peut contenir : project_id, priority, status, user_id (admin seulement), date_from, date_to
     private static function construireWhere($filtres, $userId, $estAdmin)
     {
         $where = " WHERE 1 = 1";
@@ -198,6 +210,10 @@ class Tache
         } elseif (!empty($filtres['user_id'])) {
             $where .= " AND tasks.user_id = :user_id";          // l'admin peut filtrer par personne
             $params['user_id'] = $filtres['user_id'];
+        }
+        if (!empty($filtres['project_id'])) {
+            $where .= " AND tasks.project_id = :project_id";    // liste déroulante des projets
+            $params['project_id'] = $filtres['project_id'];
         }
         if (!empty($filtres['priority'])) {
             $where .= " AND tasks.priority = :priority";
@@ -242,11 +258,17 @@ class Tache
             $numero .= " AND t2.user_id = :me_numero";
             $params['me_numero'] = $userId;                     // un paramètre ne peut servir qu'une fois
         }
+        // quand un projet est choisi, la numérotation repart de 1 dans ce projet
+        if (!empty($filtres['project_id'])) {
+            $numero .= " AND t2.project_id = :projet_numero";
+            $params['projet_numero'] = $filtres['project_id'];
+        }
         $numero .= ")";
 
-        $sql = "SELECT tasks.*, users.username, $numero AS numero
+        $sql = "SELECT tasks.*, users.username, projects.name AS project_name, $numero AS numero
                 FROM tasks
-                JOIN users ON users.id = tasks.user_id".$where;
+                JOIN users ON users.id = tasks.user_id
+                LEFT JOIN projects ON projects.id = tasks.project_id".$where;
         if ($colonne === 'tasks.start_date') {
             // les tâches pas encore commencées sont toujours à la fin
             $sql .= " ORDER BY tasks.start_date IS NULL, tasks.start_date $sens, tasks.id $sens";
@@ -287,6 +309,8 @@ class Tache
     // ===================================================================
     public function getId()          { return $this->id; }
     public function getUserId()      { return $this->userId; }
+    public function getProjectId()   { return $this->projectId; }
+    public function getProjectName() { return $this->projectName; }
     public function getTitle()       { return $this->title; }
     public function getDescription() { return $this->description; }
     public function getStatus()      { return $this->status; }
@@ -304,6 +328,13 @@ class Tache
 
     public function setTitle($title)             { $this->title = trim((string)$title); }
     public function setDescription($description) { $this->description = (string)$description; }
+
+    // on passe un objet Projet (déjà vérifié en base avec Projet::trouver) ou null = pas de projet
+    public function setProjet($projet)
+    {
+        $this->projectId = $projet ? $projet->getId() : null;
+        $this->projectName = $projet ? $projet->getName() : null;
+    }
 
     // priorité inconnue -> Normale (comme avant)
     public function setPriority($priority)

@@ -20,6 +20,7 @@
             if ($tache) {
                 // l'objet nettoie les valeurs lui-même :
                 // statut / priorité inconnus -> valeur par défaut, date invalide -> pas d'échéance
+                $tache->setProjet(Projet::trouver($pdo, $_POST['project_id'] ?? ''));   // [Projet] projet inexistant -> aucun
                 $tache->setTitle($_POST['title'] ?? '');
                 $tache->setDescription($_POST['description'] ?? '');
                 $tache->changerStatut($_POST['status'] ?? '');      // met aussi à jour la date de début

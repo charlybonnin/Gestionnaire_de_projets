@@ -16,6 +16,7 @@ try {
     $pdo = new PDO($dsn, $user, $pass, $options);
     $task = Tache::trouver($pdo, $_GET['id'], $_SESSION['id'], isAdmin());   // objet Tache : la sienne, ou n'importe laquelle pour l'admin
     $comments = $task ? selectCommentsByTask($pdo, $task->getId()) : [];
+    $projets = Projet::tous($pdo);      // [Projet] pour la liste déroulante du formulaire de modification
 } catch (\PDOException $e) {
     error_log($e->getMessage());
     die("Erreur de connexion à la base de données.");
@@ -46,13 +47,15 @@ $threads = groupCommentsWithReplies($comments);
 $nbReponses = count($comments) - count($threads);
 ?>
 
-<p><a href="./index.php">← Retour aux tâches</a></p>
+<!-- [Projet] retour sur la liste du projet de la tâche -->
+<p><a href="./index.php<?= $task->getProjectId() ? '?projet='.$task->getProjectId() : '' ?>">← Retour aux tâches</a></p>
 
 <div class="task-page">
 
     <!-- colonne de gauche : infos de la tache -->
     <aside class="task-infos">
         <table>
+            <tr><td>Projet</td><td><?= $task->getProjectName() !== null ? htmlspecialchars($task->getProjectName()) : 'Aucun projet' ?></td></tr>
             <tr><td>Propriétaire</td><td><?= htmlspecialchars($task->getUsername()) ?></td></tr>
             <tr><td>Statut</td><td><?= $task->getStatutLabel() ?></td></tr>
             <tr><td>Priorité</td><td><?= $task->getPrioriteLabel() ?></td></tr>
@@ -90,6 +93,15 @@ $nbReponses = count($comments) - count($threads);
                 <form action="updateTask.php" method="post">
                     <?= csrfField() ?>
                     <input type="hidden" name="id" value="<?= $task->getId() ?>" />
+                    <div class="form">
+                        <label for="project_id">projet</label>
+                        <select name="project_id" id="project_id">
+                            <option value="">Aucun projet</option>
+                            <?php foreach ($projets as $projet) { ?>
+                                <option value="<?= $projet->getId() ?>" <?= $task->getProjectId() === $projet->getId() ? 'selected' : '' ?>><?= htmlspecialchars($projet->getName()) ?></option>
+                            <?php } ?>
+                        </select>
+                    </div>
                     <div class="form">
                         <label for="title">titre</label>
                         <input type="text" name="title" id="title" maxlength="150" required value="<?= htmlspecialchars($task->getTitle()) ?>" />

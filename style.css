@@ -123,6 +123,34 @@ tr:hover {
     background-color: var(--lightgrey-color);
 }
 
+/* ===== [Projet] liste déroulante des projets, centrée au-dessus des filtres ===== */
+.project-picker {
+    display: flex;
+    justify-content: center;    /* au milieu de la page */
+    align-items: center;
+    gap: 12px;
+    margin: 20px auto 4px;
+}
+.project-picker label {
+    font-weight: bold;
+    color: var(--grey-color);
+}
+.project-picker select {
+    min-width: 320px;
+    padding: 8px 12px;
+    font-size: 1rem;
+    border: 2px solid var(--bg2-color);
+    border-radius: 8px;
+    background-color: white;
+    cursor: pointer;
+}
+.project-description {
+    text-align: center;
+    color: var(--grey-color);
+    font-size: 0.9rem;
+    margin: 4px 0 12px;
+}
+
 /* barre de filtres de la liste des taches */
 .filters {
     display: flex;

@@ -16,11 +16,14 @@
     if (count($tache->valider()) == 0) {
         try {
             $pdo = new PDO($dsn, $user, $pass, $options);
+            // [Projet] on vérifie que le projet choisi existe (sinon : pas de projet)
+            $tache->setProjet(Projet::trouver($pdo, $_POST['project_id'] ?? ''));
             $tache->ajouter($pdo);
         } catch (\PDOException $e) {
             error_log($e->getMessage());
             die("Erreur de connexion à la base de données.");
         }
     }
-    header("Location: ./index.php"); exit();
+    // [Projet] retour sur la liste du projet de la tâche
+    header("Location: ./index.php".($tache->getProjectId() ? '?projet='.$tache->getProjectId() : '')); exit();
 ?>

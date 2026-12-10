@@ -23,6 +23,11 @@
     // est-ce qu'au moins un filtre est rempli ?
     $filtreActif = count(array_filter($filtres)) > 0;
 
+    // [Projet] projet choisi dans la liste déroulante (?projet=3) ; '' = tous les projets
+    // on vérifie plus bas, une fois connecté à la base, que ce projet existe vraiment
+    // (il n'est pas compté dans $filtreActif : "Réinitialiser" vide les filtres mais garde le projet)
+    $filtres['project_id'] = ctype_digit(paramGet('projet')) ? (int)paramGet('projet') : '';
+
     // ===== [E6] TRI : lecture des paramètres ?sort= et ?order= =====
     // on accepte seulement les valeurs de la liste blanche, sinon tri par N° croissant
     $tri  = array_key_exists(paramGet('sort'), Tache::COLONNES_TRI) ? paramGet('sort') : 'id';
@@ -38,6 +43,13 @@
 
     try {
         $pdo = new PDO($dsn, $user, $pass, $options);
+
+        // [Projet] tous les projets pour la liste déroulante, et le projet choisi (objet Projet ou null)
+        $projets = Projet::tous($pdo);
+        $projetChoisi = $filtres['project_id'] !== '' ? Projet::trouver($pdo, $filtres['project_id']) : null;
+        if (!$projetChoisi) {
+            $filtres['project_id'] = '';                // projet inexistant dans l'URL -> tous les projets
+        }
 
         // ===== [E6] PAGINATION : calcul du nombre de pages et de l'offset =====
         // on compte d'abord pour savoir combien il y a de pages
@@ -77,15 +89,54 @@
              .' class="sort-link'.($actif ? ' sort-active' : '').'" title="'.$titre.'">'.$texte.$fleche.'</a>';
     }
     // ===== fin [E6] =====
+
+    // [Projet] paramètres à garder quand on change de projet : filtres, tri et nombre par page
+    // (valeurs déjà vérifiées plus haut ; la page, elle, revient à 1)
+    $aGarder = array_filter([
+        'priority'  => $filtres['priority'],
+        'status'    => $filtres['status'],
+        'user_id'   => $filtres['user_id'],
+        'date_from' => $filtres['date_from'],
+        'date_to'   => $filtres['date_to'],
+        'sort'      => $tri,
+        'order'     => $sens,
+        'limit'     => $parPage,
+    ]);
 ?>
 
-<a href="./addTask.php">Ajouter une tache</a>
+<!-- ===== [Projet] liste déroulante des projets, au milieu de la page, au-dessus des filtres ===== -->
+<form method="get" action="./index.php" class="project-picker">
+    <?php foreach ($aGarder as $nom => $valeur) { ?>
+        <input type="hidden" name="<?= $nom ?>" value="<?= htmlspecialchars($valeur) ?>" />
+    <?php } ?>
+    <label for="f-projet">Projet</label>
+    <!-- onchange : la liste se met à jour dès qu'on choisit un projet -->
+    <select name="projet" id="f-projet" onchange="this.form.submit()">
+        <option value="">Tous les projets</option>
+        <?php foreach ($projets as $projet) { ?>
+            <option value="<?= $projet->getId() ?>" <?= $filtres['project_id'] === $projet->getId() ? 'selected' : '' ?>><?= htmlspecialchars($projet->getName()) ?></option>
+        <?php } ?>
+    </select>
+    <!-- sans JavaScript, un bouton pour valider le choix -->
+    <noscript><input type="submit" value="Afficher" /></noscript>
+</form>
+<?php if ($projetChoisi && $projetChoisi->getDescription() !== '') { ?>
+    <p class="project-description"><?= htmlspecialchars($projetChoisi->getDescription()) ?></p>
+<?php } ?>
+<!-- ===== fin [Projet] ===== -->
+
+<!-- [Projet] le projet choisi est déjà sélectionné dans le formulaire d'ajout -->
+<a href="./addTask.php<?= $projetChoisi ? '?projet='.$projetChoisi->getId() : '' ?>">Ajouter une tache</a>
 
 <!-- filtres : on peut en remplir plusieurs, ils se cumulent -->
 <form method="get" action="./index.php" class="filters">
     <!-- [E6] champs cachés : on garde le tri choisi quand on filtre (la page, elle, revient à 1) -->
     <input type="hidden" name="sort" value="<?= $tri ?>" />
     <input type="hidden" name="order" value="<?= $sens ?>" />
+    <!-- [Projet] on garde aussi le projet choisi -->
+    <?php if ($projetChoisi) { ?>
+        <input type="hidden" name="projet" value="<?= $projetChoisi->getId() ?>" />
+    <?php } ?>
 
     <div class="form">
         <label for="f-priority">Priorité</label>
@@ -144,7 +195,8 @@
     <div class="filters-actions">
         <input type="submit" value="Filtrer" />
         <?php if ($filtreActif) { ?>
-            <a href="./index.php">Réinitialiser</a>
+            <!-- [Projet] on vide les filtres mais on reste sur le projet choisi -->
+            <a href="./index.php<?= $projetChoisi ? '?projet='.$projetChoisi->getId() : '' ?>">Réinitialiser</a>
         <?php } ?>
     </div>
 </form>
@@ -157,13 +209,15 @@
 </p>
 
 <?php if ($total == 0) { ?>
-    <p><?= $filtreActif ? 'Aucune tâche ne correspond à ces filtres.' : 'Aucune tâche pour le moment.' ?></p>
+    <p><?= $filtreActif ? 'Aucune tâche ne correspond à ces filtres.' : ($projetChoisi ? 'Aucune tâche dans ce projet.' : 'Aucune tâche pour le moment.') ?></p>
 <?php } else { ?>
     <table style="border:solid 1px #111">
         <tr>
             <!-- [E6] TRI : en-têtes cliquables (N°, Statut, Début) -->
             <th><?= lienTri('id', 'N°', $tri, $sens) ?></th>
             <th>Titre</th>
+            <!-- [Projet] colonne Projet seulement quand on affiche tous les projets -->
+            <?php if (!$projetChoisi) { ?><th>Projet</th><?php } ?>
             <th>Description</th>
             <th><?= lienTri('statut', 'Statut', $tri, $sens) ?></th>
             <th>Priorité</th>
@@ -177,6 +231,9 @@
                 <!-- [E6] N° sans trous (calculé dans Tache::lister), le lien utilise toujours le vrai id -->
                 <td><?= $task->getNumero() ?></td>
                 <td><a href="./task.php?id=<?= $task->getId() ?>"><?= htmlspecialchars($task->getTitle()) ?></a></td>
+                <?php if (!$projetChoisi) { ?>
+                    <td><?= $task->getProjectName() !== null ? htmlspecialchars($task->getProjectName()) : '-' ?></td>
+                <?php } ?>
                 <td><?= htmlspecialchars($task->getDescription()) ?></td>
                 <td><?= $task->getStatutLabel() ?></td>
                 <td><?= $task->getPrioriteLabel() ?></td>
