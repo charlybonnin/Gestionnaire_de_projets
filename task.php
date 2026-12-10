@@ -14,8 +14,8 @@ if (!isset($_GET['id'])) {
 
 try {
     $pdo = new PDO($dsn, $user, $pass, $options);
-    $task = selectTaskForView($pdo, $_GET['id'], $_SESSION['id']);   // la sienne, ou n'importe laquelle pour l'admin
-    $comments = $task ? selectCommentsByTask($pdo, $task['id']) : [];
+    $task = Tache::trouver($pdo, $_GET['id'], $_SESSION['id'], isAdmin());   // objet Tache : la sienne, ou n'importe laquelle pour l'admin
+    $comments = $task ? selectCommentsByTask($pdo, $task->getId()) : [];
 } catch (\PDOException $e) {
     error_log($e->getMessage());
     die("Erreur de connexion à la base de données.");
@@ -27,10 +27,10 @@ if (!$task) {
 }
 
 $statuts = getStatuts();
-$priorites = [1 => 'Basse', 2 => 'Normale', 3 => 'Haute'];
+$priorites = Tache::PRIORITES;
 
 // seul le propriétaire peut modifier / supprimer la tache (l'admin peut juste la voir)
-$isOwner = $task['user_id'] == $_SESSION['id'];
+$isOwner = $task->estProprietaire($_SESSION['id']);
 
 // on affiche le formulaire seulement si on a cliqué sur "Modifier"
 $modeModif = isset($_GET['modifier']) && $isOwner;
@@ -53,19 +53,19 @@ $nbReponses = count($comments) - count($threads);
     <!-- colonne de gauche : infos de la tache -->
     <aside class="task-infos">
         <table>
-            <tr><td>Propriétaire</td><td><?= htmlspecialchars($task['username']) ?></td></tr>
-            <tr><td>Statut</td><td><?= $statuts[$task['status']] ?></td></tr>
-            <tr><td>Priorité</td><td><?= $priorites[$task['priority']] ?? $task['priority'] ?></td></tr>
+            <tr><td>Propriétaire</td><td><?= htmlspecialchars($task->getUsername()) ?></td></tr>
+            <tr><td>Statut</td><td><?= $task->getStatutLabel() ?></td></tr>
+            <tr><td>Priorité</td><td><?= $task->getPrioriteLabel() ?></td></tr>
             <!-- [E6] date de début : remplie automatiquement au passage "En cours" -->
-            <tr><td>Commencée le</td><td><?= $task['start_date'] ? date('d/m/Y H:i', strtotime($task['start_date'])) : 'Pas encore commencée' ?></td></tr>
-            <tr><td>Échéance</td><td><?= $task['due_date'] ? date('d/m/Y', strtotime($task['due_date'])) : '-' ?></td></tr>
-            <tr><td>Créée le</td><td><?= date('d/m/Y H:i', strtotime($task['created_at'])) ?></td></tr>
-            <tr><td>Modifiée le</td><td><?= date('d/m/Y H:i', strtotime($task['updated_at'])) ?></td></tr>
+            <tr><td>Commencée le</td><td><?= $task->getStartDate() ? date('d/m/Y H:i', strtotime($task->getStartDate())) : 'Pas encore commencée' ?></td></tr>
+            <tr><td>Échéance</td><td><?= $task->getDueDate() ? date('d/m/Y', strtotime($task->getDueDate())) : '-' ?></td></tr>
+            <tr><td>Créée le</td><td><?= date('d/m/Y H:i', strtotime($task->getCreatedAt())) ?></td></tr>
+            <tr><td>Modifiée le</td><td><?= date('d/m/Y H:i', strtotime($task->getUpdatedAt())) ?></td></tr>
         </table>
         <?php if ($isOwner) { ?>
             <form action="deleteTask.php" method="post" onsubmit="return confirm('Supprimer cette tâche ?')">
                 <?= csrfField() ?>
-                <input type="hidden" name="id" value="<?= $task['id'] ?>" />
+                <input type="hidden" name="id" value="<?= $task->getId() ?>" />
                 <button type="submit" class="link-button">Supprimer la tâche</button>
             </form>
         <?php } ?>
@@ -79,30 +79,30 @@ $nbReponses = count($comments) - count($threads);
 
             <?php if (!$modeModif) { ?>
                 <!-- lecture seule -->
-                <h1><?= htmlspecialchars($task['title']) ?></h1>
-                <p><?= nl2br(htmlspecialchars($task['description'] ?? '')) ?></p>
+                <h1><?= htmlspecialchars($task->getTitle()) ?></h1>
+                <p><?= nl2br(htmlspecialchars($task->getDescription())) ?></p>
                 <?php if ($isOwner) { ?>
-                    <a href="./task.php?id=<?= $task['id'] ?>&modifier=1">Modifier</a>
+                    <a href="./task.php?id=<?= $task->getId() ?>&modifier=1">Modifier</a>
                 <?php } ?>
 
             <?php } else { ?>
                 <!-- formulaire de modification -->
                 <form action="updateTask.php" method="post">
                     <?= csrfField() ?>
-                    <input type="hidden" name="id" value="<?= $task['id'] ?>" />
+                    <input type="hidden" name="id" value="<?= $task->getId() ?>" />
                     <div class="form">
                         <label for="title">titre</label>
-                        <input type="text" name="title" id="title" maxlength="150" required value="<?= htmlspecialchars($task['title']) ?>" />
+                        <input type="text" name="title" id="title" maxlength="150" required value="<?= htmlspecialchars($task->getTitle()) ?>" />
                     </div>
                     <div class="form">
                         <label for="description">description</label>
-                        <textarea name="description" id="description"><?= htmlspecialchars($task['description'] ?? '') ?></textarea>
+                        <textarea name="description" id="description"><?= htmlspecialchars($task->getDescription()) ?></textarea>
                     </div>
                     <div class="form">
                         <label for="status">statut</label>
                         <select name="status" id="status">
                             <?php foreach ($statuts as $valeur => $texte) { ?>
-                                <option value="<?= $valeur ?>" <?= $task['status'] == $valeur ? 'selected' : '' ?>><?= $texte ?></option>
+                                <option value="<?= $valeur ?>" <?= $task->getStatus() == $valeur ? 'selected' : '' ?>><?= $texte ?></option>
                             <?php } ?>
                         </select>
                     </div>
@@ -110,16 +110,16 @@ $nbReponses = count($comments) - count($threads);
                         <label for="priority">priorité</label>
                         <select name="priority" id="priority">
                             <?php foreach ($priorites as $valeur => $texte) { ?>
-                                <option value="<?= $valeur ?>" <?= $task['priority'] == $valeur ? 'selected' : '' ?>><?= $texte ?></option>
+                                <option value="<?= $valeur ?>" <?= $task->getPriority() == $valeur ? 'selected' : '' ?>><?= $texte ?></option>
                             <?php } ?>
                         </select>
                     </div>
                     <div class="form">
                         <label for="due_date">échéance</label>
-                        <input type="date" name="due_date" id="due_date" value="<?= $task['due_date'] ?>" />
+                        <input type="date" name="due_date" id="due_date" value="<?= $task->getDueDate() ?>" />
                     </div>
                     <input type="submit" value="Enregistrer" />
-                    <a href="./task.php?id=<?= $task['id'] ?>">Annuler</a>
+                    <a href="./task.php?id=<?= $task->getId() ?>">Annuler</a>
                 </form>
             <?php } ?>
         </section>
@@ -151,14 +151,14 @@ $nbReponses = count($comments) - count($threads);
                                 <!-- formulaire de réponse (différent de l'ajout d'un commentaire) -->
                                 <form action="sendComment.php" method="post" class="reply-form" id="reply-form">
                                     <?= csrfField() ?>
-                                    <input type="hidden" name="task_id" value="<?= $task['id'] ?>" />
+                                    <input type="hidden" name="task_id" value="<?= $task->getId() ?>" />
                                     <input type="hidden" name="parent_id" value="<?= $comment['id'] ?>" />
                                     <div class="form">
                                         <label for="reply-content">Répondre à <?= htmlspecialchars($comment['username']) ?></label>
                                         <textarea name="content" id="reply-content" required autofocus></textarea>
                                     </div>
                                     <input type="submit" value="Répondre" />
-                                    <a href="./task.php?id=<?= $task['id'] ?>#comment-<?= $comment['id'] ?>">Annuler</a>
+                                    <a href="./task.php?id=<?= $task->getId() ?>#comment-<?= $comment['id'] ?>">Annuler</a>
                                 </form>
                             <?php } ?>
                         </div>
@@ -169,7 +169,7 @@ $nbReponses = count($comments) - count($threads);
             <!-- ajouter un commentaire -->
             <form action="sendComment.php" method="post">
                 <?= csrfField() ?>
-                <input type="hidden" name="task_id" value="<?= $task['id'] ?>" />
+                <input type="hidden" name="task_id" value="<?= $task->getId() ?>" />
                 <div class="form">
                     <label for="content">Ajouter un commentaire</label>
                     <textarea name="content" id="content" required></textarea>

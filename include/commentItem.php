@@ -27,15 +27,15 @@
                 <textarea name="content" required><?= htmlspecialchars($c['content']) ?></textarea>
             </div>
             <input type="submit" value="Enregistrer" />
-            <a href="./task.php?id=<?= $task['id'] ?>#comment-<?= $c['id'] ?>">Annuler</a>
+            <a href="./task.php?id=<?= $task->getId() ?>#comment-<?= $c['id'] ?>">Annuler</a>
         </form>
     <?php } else { ?>
         <p><?= nl2br(htmlspecialchars($c['content'])) ?></p>
         <p class="comment-actions">
             <!-- répondre : une réponse à une réponse va dans la même discussion -->
-            <a href="./task.php?id=<?= $task['id'] ?>&reply=<?= $c['parent_id'] ?? $c['id'] ?>#reply-form">Répondre</a>
+            <a href="./task.php?id=<?= $task->getId() ?>&reply=<?= $c['parent_id'] ?? $c['id'] ?>#reply-form">Répondre</a>
             <?php if (canEditComment($c)) { ?>
-                <a href="./task.php?id=<?= $task['id'] ?>&editComment=<?= $c['id'] ?>#comment-<?= $c['id'] ?>">Modifier</a>
+                <a href="./task.php?id=<?= $task->getId() ?>&editComment=<?= $c['id'] ?>#comment-<?= $c['id'] ?>">Modifier</a>
             <?php } ?>
             <?php if (canDeleteComment($c)) { ?>
                 <form action="deleteComment.php" method="post" class="inline-form" onsubmit="return confirm('<?= $estReponse ? 'Supprimer cette réponse ?' : 'Supprimer ce commentaire et ses réponses ?' ?>')">

@@ -10,31 +10,32 @@
     // le formulaire doit contenir le bon jeton (protection CSRF)
     checkCsrf();
 
-    // on vérifie que le formulaire a bien été envoyé
-    // titre obligatoire et 150 caractères max (taille de la colonne en base)
-    $title = trim($_POST['title'] ?? '');
-    if (isset($_POST['id']) && $title != '' && mb_strlen($title) <= 150) {
-        // on accepte que les valeurs prévues dans la base
-        $status = array_key_exists($_POST['status'] ?? '', getStatuts()) ? $_POST['status'] : 'new';
-        $priority = in_array($_POST['priority'] ?? '', ['1', '2', '3']) ? $_POST['priority'] : 2;
-
-        // date vide = pas d'échéance ; sinon elle doit être une vraie date au format AAAA-MM-JJ
-        $due_date = null;
-        if (!empty($_POST['due_date'])) {
-            $date = DateTime::createFromFormat('Y-m-d', $_POST['due_date']);
-            if ($date && $date->format('Y-m-d') === $_POST['due_date']) {
-                $due_date = $_POST['due_date'];
-            }
-        }
-
+    if (isset($_POST['id'])) {
         try {
             $pdo = new PDO($dsn, $user, $pass, $options);
-            updateTask($pdo, $_POST['id'], $_SESSION['id'], $title, $_POST['description'] ?? '', $status, $priority, $due_date);
+
+            // on charge la tâche : seulement si c'est la sienne (false = pas de passe-droit admin pour modifier)
+            $tache = Tache::trouver($pdo, $_POST['id'], $_SESSION['id'], false);
+
+            if ($tache) {
+                // l'objet nettoie les valeurs lui-même :
+                // statut / priorité inconnus -> valeur par défaut, date invalide -> pas d'échéance
+                $tache->setTitle($_POST['title'] ?? '');
+                $tache->setDescription($_POST['description'] ?? '');
+                $tache->changerStatut($_POST['status'] ?? '');      // met aussi à jour la date de début
+                $tache->setPriority($_POST['priority'] ?? 2);
+                $tache->setDueDate($_POST['due_date'] ?? '');
+
+                // titre obligatoire et 150 caractères max
+                if (count($tache->valider()) == 0) {
+                    $tache->modifier($pdo, $_SESSION['id']);
+                    header("Location: ./task.php?id=".$tache->getId()."&modifie=1"); exit();
+                }
+            }
         } catch (\PDOException $e) {
             error_log($e->getMessage());
             die("Erreur de connexion à la base de données.");
         }
-        header("Location: ./task.php?id=".(int)$_POST['id']."&modifie=1"); exit();
     }
     header("Location: ./index.php"); exit();
 ?>

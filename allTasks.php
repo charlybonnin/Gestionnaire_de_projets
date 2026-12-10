@@ -2,7 +2,7 @@
     include('./include/tasks.php');
 
     $statuts = getStatuts();
-    $priorites = [1 => 'Basse', 2 => 'Normale', 3 => 'Haute'];
+    $priorites = Tache::PRIORITES;
 
     // [E6] lit un paramètre de l'URL : renvoie '' s'il est absent ou si ce n'est pas un texte
     // (ex : "?sort[]=x" envoie un tableau, qui ferait planter PHP plus loin)
@@ -25,7 +25,7 @@
 
     // ===== [E6] TRI : lecture des paramètres ?sort= et ?order= =====
     // on accepte seulement les valeurs de la liste blanche, sinon tri par N° croissant
-    $tri  = array_key_exists(paramGet('sort'), getColonnesTri()) ? paramGet('sort') : 'id';
+    $tri  = array_key_exists(paramGet('sort'), Tache::COLONNES_TRI) ? paramGet('sort') : 'id';
     $sens = paramGet('order') === 'desc' ? 'desc' : 'asc';
     // ===== fin [E6] =====
 
@@ -41,7 +41,7 @@
 
         // ===== [E6] PAGINATION : calcul du nombre de pages et de l'offset =====
         // on compte d'abord pour savoir combien il y a de pages
-        $total = countTasksFiltered($pdo, $filtres, $_SESSION['id']);
+        $total = Tache::compter($pdo, $filtres, $_SESSION['id'], isAdmin());
         $nbPages = max(1, (int)ceil($total / $parPage));
         $page = min(max(1, $page), $nbPages);          // page hors limites (ex : page=99) -> ramenée dans les limites
         $offset = ($page - 1) * $parPage;              // ex : page 3 avec 20 par page -> on saute les 40 premières
@@ -49,8 +49,8 @@
 
         // l'admin voit les taches de tout le monde, les autres seulement les leurs (géré dans la fonction)
         // [E6] on envoie en plus le tri, le sens, le nombre par page et l'offset
-        $result = selectTasksFiltered($pdo, $filtres, $_SESSION['id'], $tri, $sens, $parPage, $offset);
-        $personnes = isAdmin() ? selectTaskOwners($pdo) : [];
+        $result = Tache::lister($pdo, $filtres, $_SESSION['id'], isAdmin(), $tri, $sens, $parPage, $offset);   // tableau d'objets Tache
+        $personnes = isAdmin() ? Tache::proprietaires($pdo) : [];
     } catch (\PDOException $e) {
         error_log($e->getMessage());
         die("Erreur de connexion à la base de données.");
@@ -174,28 +174,28 @@
         </tr>
         <?php foreach ($result as $task) { ?>
             <tr style="border:solid 1px #111">
-                <!-- [E6] N° sans trous (calculé dans selectTasksFiltered), le lien utilise toujours le vrai id -->
-                <td><?= $task['numero'] ?></td>
-                <td><a href="./task.php?id=<?= $task['id'] ?>"><?= htmlspecialchars($task['title']) ?></a></td>
-                <td><?= htmlspecialchars($task['description'] ?? '') ?></td>
-                <td><?= $statuts[$task['status']] ?></td>
-                <td><?= $priorites[$task['priority']] ?? $task['priority'] ?></td>
+                <!-- [E6] N° sans trous (calculé dans Tache::lister), le lien utilise toujours le vrai id -->
+                <td><?= $task->getNumero() ?></td>
+                <td><a href="./task.php?id=<?= $task->getId() ?>"><?= htmlspecialchars($task->getTitle()) ?></a></td>
+                <td><?= htmlspecialchars($task->getDescription()) ?></td>
+                <td><?= $task->getStatutLabel() ?></td>
+                <td><?= $task->getPrioriteLabel() ?></td>
                 <!-- [E6] date de début ("-" si la tache n'a pas encore commencé) -->
-                <td><?= $task['start_date'] ? date('d/m/Y', strtotime($task['start_date'])) : '-' ?></td>
-                <td><?= $task['due_date'] ? date('d/m/Y', strtotime($task['due_date'])) : '-' ?></td>
+                <td><?= $task->getStartDate() ? date('d/m/Y', strtotime($task->getStartDate())) : '-' ?></td>
+                <td><?= $task->getDueDate() ? date('d/m/Y', strtotime($task->getDueDate())) : '-' ?></td>
 
                 <?php if (isAdmin()) { ?>
                     <!-- colonne en plus pour l'admin : à qui est la tache -->
-                    <td><?= htmlspecialchars($task['username']) ?></td>
+                    <td><?= htmlspecialchars($task->getUsername()) ?></td>
                 <?php } ?>
 
                 <!-- on peut supprimer seulement ses propres taches -->
                 <td>
-                    <?php if ($task['user_id'] == $_SESSION['id']) { ?>
+                    <?php if ($task->estProprietaire($_SESSION['id'])) { ?>
                         <!-- formulaire POST + jeton au lieu d'un simple lien (protection CSRF) -->
                         <form action="deleteTask.php" method="post" class="inline-form" onsubmit="return confirm('Supprimer cette tâche ?')">
                             <?= csrfField() ?>
-                            <input type="hidden" name="id" value="<?= $task['id'] ?>" />
+                            <input type="hidden" name="id" value="<?= $task->getId() ?>" />
                             <button type="submit" class="link-button">supprimer</button>
                         </form>
                     <?php } ?>

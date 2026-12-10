@@ -9,6 +9,7 @@ ini_set('log_errors', 1);
 error_reporting(E_ALL);
 
 require_once(__DIR__.'/securite.php');   // fonctions CSRF
+require_once(__DIR__.'/../classes/autoload.php');   // objets (Tache, puis User, Projet, BDD...) chargés automatiquement
 
 $host = '127.0.0.1';
 $db   = 'mon_app';

@@ -10,13 +10,13 @@
     // le formulaire doit contenir le bon jeton (protection CSRF)
     checkCsrf();
 
-    // on vérifie que le formulaire a bien été envoyé
-    // titre obligatoire et 150 caractères max (taille de la colonne en base)
-    $title = trim($_POST['title'] ?? '');
-    if ($title != '' && mb_strlen($title) <= 150) {
+    // on crée l'objet Tache à partir du formulaire, puis il vérifie lui-même ses données
+    // (titre obligatoire et 150 caractères max)
+    $tache = new Tache($_SESSION['id'], $_POST['title'] ?? '', $_POST['description'] ?? '');
+    if (count($tache->valider()) == 0) {
         try {
             $pdo = new PDO($dsn, $user, $pass, $options);
-            addTask($pdo, $_SESSION['id'], $title, $_POST['description'] ?? '');
+            $tache->ajouter($pdo);
         } catch (\PDOException $e) {
             error_log($e->getMessage());
             die("Erreur de connexion à la base de données.");

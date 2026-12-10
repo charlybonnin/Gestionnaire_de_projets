@@ -13,7 +13,7 @@
     if (isset($_POST['id'])){
         try {
             $pdo = new PDO($dsn, $user, $pass, $options);
-            deleteTask($pdo, $_POST['id'], $_SESSION['id']);
+            Tache::supprimer($pdo, $_POST['id'], $_SESSION['id']);   // seulement si c'est sa tâche
         } catch (\PDOException $e) {
             error_log($e->getMessage());
             die("Erreur de connexion à la base de données.");

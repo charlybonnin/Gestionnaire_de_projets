@@ -15,7 +15,7 @@
         try {
             $pdo = new PDO($dsn, $user, $pass, $options);
             // on vérifie que l'utilisateur a le droit de voir la tache (la sienne, ou admin)
-            if (selectTaskForView($pdo, $_POST['task_id'], $_SESSION['id'])) {
+            if (Tache::trouver($pdo, $_POST['task_id'], $_SESSION['id'], isAdmin())) {
                 $parent_id = null;
                 // si c'est une réponse : le commentaire parent doit exister et être sur la même tache
                 if (!empty($_POST['parent_id'])) {
