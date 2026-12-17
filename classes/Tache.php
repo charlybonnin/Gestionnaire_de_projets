@@ -7,9 +7,8 @@
  *   - les RÈGLES MÉTIER (statuts, priorités, date de début, validation)
  *   - les REQUÊTES SQL (ajouter, trouver, lister, modifier, supprimer)
  *
- * Pour l'instant les méthodes qui parlent à la base reçoivent $pdo en paramètre.
- * Quand on créera l'objet BDD, on remplacera $pdo par cet objet, sans changer le reste.
- * Quand on créera l'objet User, isAdmin() et $_SESSION seront remplacés par un User.
+ * Les requêtes passent par l'objet BDD, et l'utilisateur connecté est un objet User
+ * (il remplace $_SESSION['id'] et la fonction isAdmin()).
  * Une tâche appartient à un projet (objet Projet) grâce à l'attribut $projectId.
  */
 class Tache
@@ -121,38 +120,36 @@ class Tache
     }
 
     // seul le propriétaire peut modifier / supprimer la tâche (l'admin peut juste la voir)
-    public function estProprietaire($userId)
+    public function estProprietaire($utilisateur)
     {
-        return $this->userId == $userId;
+        return $this->userId === $utilisateur->getId();
     }
 
     // ===================================================================
     //  BASE DE DONNÉES : créer, lire, modifier, supprimer (CRUD)
+    //  toutes les requêtes passent par l'objet BDD (requêtes préparées)
     // ===================================================================
 
     // CREATE : enregistre une nouvelle tâche, renvoie son id
-    public function ajouter($pdo)
+    public function ajouter()
     {
-        $sql = "INSERT INTO tasks (user_id, project_id, title, description) VALUES (:user_id, :project_id, :title, :description)";
-        $req = $pdo->prepare($sql);
-        $req->execute([
+        BDD::requete("INSERT INTO tasks (user_id, project_id, title, description) VALUES (:user_id, :project_id, :title, :description)", [
             'user_id'     => $this->userId,
             'project_id'  => $this->projectId,
             'title'       => $this->title,
             'description' => $this->description,
         ]);
-        $this->id = (int)$pdo->lastInsertId();
+        $this->id = BDD::dernierId();
         return $this->id;
     }
 
-    // UPDATE : enregistre les modifications (seulement si $userId est le propriétaire)
-    public function modifier($pdo, $userId)
+    // UPDATE : enregistre les modifications (seulement si $utilisateur est le propriétaire)
+    public function modifier($utilisateur)
     {
         $sql = "UPDATE tasks SET project_id = :project_id, title = :title, description = :description, status = :status,
                 priority = :priority, due_date = :due_date, start_date = :start_date
                 WHERE id = :id AND user_id = :user_id";
-        $req = $pdo->prepare($sql);
-        $req->execute([
+        BDD::requete($sql, [
             'project_id'  => $this->projectId,
             'title'       => $this->title,
             'description' => $this->description,
@@ -161,21 +158,21 @@ class Tache
             'due_date'    => $this->dueDate,
             'start_date'  => $this->startDate,
             'id'          => $this->id,
-            'user_id'     => $userId,
+            'user_id'     => $utilisateur->getId(),
         ]);
     }
 
     // DELETE : on vérifie aussi le user_id pour ne pas supprimer la tâche de quelqu'un d'autre
-    public static function supprimer($pdo, $id, $userId)
+    public static function supprimer($id, $utilisateur)
     {
-        $sql = "DELETE FROM tasks WHERE id = :id AND user_id = :user_id";
-        $req = $pdo->prepare($sql);
-        $req->execute(['id' => $id, 'user_id' => $userId]);
+        BDD::requete("DELETE FROM tasks WHERE id = :id AND user_id = :user_id",
+                     ['id' => $id, 'user_id' => $utilisateur->getId()]);
     }
 
-    // READ : une tâche (avec le nom du propriétaire), ou null
+    // READ : une tâche (avec le nom du propriétaire et du projet), ou null
     // l'admin peut voir toutes les tâches, les autres seulement les leurs
-    public static function trouver($pdo, $id, $userId, $estAdmin)
+    // $adminVoitTout = false : même l'admin ne trouve que ses tâches (utilisé pour modifier)
+    public static function trouver($id, $utilisateur, $adminVoitTout = true)
     {
         $sql = "SELECT tasks.*, users.username, projects.name AS project_name
                 FROM tasks
@@ -183,13 +180,11 @@ class Tache
                 LEFT JOIN projects ON projects.id = tasks.project_id
                 WHERE tasks.id = :id";
         $params = ['id' => $id];
-        if (!$estAdmin) {
+        if (!($adminVoitTout && $utilisateur->estAdmin())) {
             $sql .= " AND tasks.user_id = :user_id";
-            $params['user_id'] = $userId;
+            $params['user_id'] = $utilisateur->getId();
         }
-        $req = $pdo->prepare($sql);
-        $req->execute($params);
-        $ligne = $req->fetch();
+        $ligne = BDD::ligne($sql, $params);
         return $ligne ? self::depuisLigne($ligne) : null;
     }
 
@@ -199,14 +194,14 @@ class Tache
 
     // [E6] construction du WHERE commune au comptage et à l'affichage (mêmes filtres, mêmes droits)
     // $filtres peut contenir : project_id, priority, status, user_id (admin seulement), date_from, date_to
-    private static function construireWhere($filtres, $userId, $estAdmin)
+    private static function construireWhere($filtres, $utilisateur)
     {
         $where = " WHERE 1 = 1";
         $params = [];
 
-        if (!$estAdmin) {
+        if (!$utilisateur->estAdmin()) {
             $where .= " AND tasks.user_id = :me";               // un utilisateur ne voit que ses tâches
-            $params['me'] = $userId;
+            $params['me'] = $utilisateur->getId();
         } elseif (!empty($filtres['user_id'])) {
             $where .= " AND tasks.user_id = :user_id";          // l'admin peut filtrer par personne
             $params['user_id'] = $filtres['user_id'];
@@ -235,18 +230,16 @@ class Tache
     }
 
     // [E6] nombre total de tâches qui correspondent aux filtres (pour calculer le nombre de pages)
-    public static function compter($pdo, $filtres, $userId, $estAdmin)
+    public static function compter($filtres, $utilisateur)
     {
-        [$where, $params] = self::construireWhere($filtres, $userId, $estAdmin);
-        $req = $pdo->prepare("SELECT COUNT(*) FROM tasks JOIN users ON users.id = tasks.user_id".$where);
-        $req->execute($params);
-        return (int)$req->fetchColumn();
+        [$where, $params] = self::construireWhere($filtres, $utilisateur);
+        return (int)BDD::valeur("SELECT COUNT(*) FROM tasks JOIN users ON users.id = tasks.user_id".$where, $params);
     }
 
     // [E6] une page de tâches filtrées et triées : renvoie un tableau d'objets Tache
-    public static function lister($pdo, $filtres, $userId, $estAdmin, $tri = 'id', $sens = 'asc', $limit = 10, $offset = 0)
+    public static function lister($filtres, $utilisateur, $tri = 'id', $sens = 'asc', $limit = 10, $offset = 0)
     {
-        [$where, $params] = self::construireWhere($filtres, $userId, $estAdmin);
+        [$where, $params] = self::construireWhere($filtres, $utilisateur);
 
         $colonne = self::COLONNES_TRI[$tri] ?? 'tasks.id';     // valeur inconnue -> tri par défaut
         $sens = $sens === 'desc' ? 'DESC' : 'ASC';
@@ -254,9 +247,9 @@ class Tache
         // N° AFFICHÉ SANS TROUS : nombre de tâches visibles dont l'id est <= à celui de la tâche
         // (on ne modifie JAMAIS les id : c'est la clé primaire, les commentaires y sont rattachés)
         $numero = "(SELECT COUNT(*) FROM tasks AS t2 WHERE t2.id <= tasks.id";
-        if (!$estAdmin) {
+        if (!$utilisateur->estAdmin()) {
             $numero .= " AND t2.user_id = :me_numero";
-            $params['me_numero'] = $userId;                     // un paramètre ne peut servir qu'une fois
+            $params['me_numero'] = $utilisateur->getId();       // un paramètre ne peut servir qu'une fois
         }
         // quand un projet est choisi, la numérotation repart de 1 dans ce projet
         if (!empty($filtres['project_id'])) {
@@ -277,32 +270,16 @@ class Tache
             $sql .= " ORDER BY $colonne $sens, tasks.id $sens";
         }
         $sql .= " LIMIT :limit OFFSET :offset";
-
-        $req = $pdo->prepare($sql);
-        foreach ($params as $nom => $valeur) {
-            $req->bindValue(':'.$nom, $valeur);
-        }
-        $req->bindValue(':limit', (int)$limit, PDO::PARAM_INT);   // LIMIT / OFFSET : des entiers
-        $req->bindValue(':offset', (int)$offset, PDO::PARAM_INT);
-        $req->execute();
+        $params['limit'] = (int)$limit;                         // des entiers : BDD les envoie comme entiers
+        $params['offset'] = (int)$offset;
 
         $taches = [];
-        foreach ($req->fetchAll() as $ligne) {
+        foreach (BDD::lignes($sql, $params) as $ligne) {
             $taches[] = self::depuisLigne($ligne);
         }
         return $taches;
     }
 
-    // les personnes qui ont au moins une tâche (liste du filtre "Personne" de l'admin)
-    // (ira dans l'objet User quand il existera)
-    public static function proprietaires($pdo)
-    {
-        $sql = "SELECT DISTINCT users.id, users.username
-                FROM users
-                JOIN tasks ON tasks.user_id = users.id
-                ORDER BY users.username";
-        return $pdo->query($sql)->fetchAll();
-    }
 
     // ===================================================================
     //  GETTERS / SETTERS

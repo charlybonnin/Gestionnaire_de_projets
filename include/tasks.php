@@ -1,17 +1,11 @@
 <?php
-    include("./include/bdd.php");
+    require_once(__DIR__."/bdd.php");
 
-    // Les fonctions sur les tâches sont maintenant dans l'objet Tache (classes/Tache.php).
-    // Il ne reste ici que ce qui n'appartient pas encore à un objet.
+    // Les fonctions sur les tâches sont maintenant dans l'objet Tache (classes/Tache.php),
+    // et isAdmin() est devenue la méthode estAdmin() de l'objet User (classes/User.php).
 
     // liste des statuts (gardée pour les anciens appels : la vraie liste est Tache::STATUTS)
     function getStatuts(){
         return Tache::STATUTS;
-    }
-
-    // role_id 1 = Administrateur
-    // (ira dans l'objet User quand on le créera)
-    function isAdmin(){
-        return isset($_SESSION['role_id']) && $_SESSION['role_id'] == 1;
     }
 ?>

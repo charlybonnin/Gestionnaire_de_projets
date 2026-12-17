@@ -4,23 +4,15 @@ include('./include/tasks.php');
 include('./include/comments.php');
 
 // si l'utilisateur est pas connecté on le renvoie sur le login
-if (!isset($_SESSION['id'])) {
-    header("Location: ./login.php"); exit();
-}
+$utilisateur = User::exigerConnexion();
 
 if (!isset($_GET['id'])) {
     header("Location: ./index.php"); exit();
 }
 
-try {
-    $pdo = new PDO($dsn, $user, $pass, $options);
-    $task = Tache::trouver($pdo, $_GET['id'], $_SESSION['id'], isAdmin());   // objet Tache : la sienne, ou n'importe laquelle pour l'admin
-    $comments = $task ? selectCommentsByTask($pdo, $task->getId()) : [];
-    $projets = Projet::tous($pdo);      // [Projet] pour la liste déroulante du formulaire de modification
-} catch (\PDOException $e) {
-    error_log($e->getMessage());
-    die("Erreur de connexion à la base de données.");
-}
+$task = Tache::trouver($_GET['id'], $utilisateur);   // objet Tache : la sienne, ou n'importe laquelle pour l'admin
+$comments = $task ? selectCommentsByTask($task->getId()) : [];
+$projets = Projet::tous();      // [Projet] pour la liste déroulante du formulaire de modification
 
 // la tache existe pas ou appartient à quelqu'un d'autre
 if (!$task) {
@@ -31,7 +23,7 @@ $statuts = getStatuts();
 $priorites = Tache::PRIORITES;
 
 // seul le propriétaire peut modifier / supprimer la tache (l'admin peut juste la voir)
-$isOwner = $task->estProprietaire($_SESSION['id']);
+$isOwner = $task->estProprietaire($utilisateur);
 
 // on affiche le formulaire seulement si on a cliqué sur "Modifier"
 $modeModif = isset($_GET['modifier']) && $isOwner;

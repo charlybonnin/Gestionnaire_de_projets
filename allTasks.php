@@ -1,5 +1,6 @@
 <?php
     include('./include/tasks.php');
+    // $utilisateur (objet User connecté) vient de index.php, qui inclut ce fichier
 
     $statuts = getStatuts();
     $priorites = Tache::PRIORITES;
@@ -16,7 +17,7 @@
     $filtres = [
         'priority'  => isset($priorites[paramGet('priority')]) ? (int)paramGet('priority') : '',
         'status'    => isset($statuts[paramGet('status')]) ? paramGet('status') : '',
-        'user_id'   => isAdmin() && ctype_digit(paramGet('user_id')) ? (int)paramGet('user_id') : '',   // filtre réservé à l'admin
+        'user_id'   => $utilisateur->estAdmin() && ctype_digit(paramGet('user_id')) ? (int)paramGet('user_id') : '',   // filtre réservé à l'admin
         'date_from' => preg_match('/^\d{4}-\d{2}-\d{2}$/', paramGet('date_from')) ? paramGet('date_from') : '',
         'date_to'   => preg_match('/^\d{4}-\d{2}-\d{2}$/', paramGet('date_to')) ? paramGet('date_to') : '',
     ];
@@ -41,32 +42,25 @@
     $page = ctype_digit(paramGet('page')) ? (int)paramGet('page') : 1;
     // ===== fin [E6] =====
 
-    try {
-        $pdo = new PDO($dsn, $user, $pass, $options);
-
-        // [Projet] tous les projets pour la liste déroulante, et le projet choisi (objet Projet ou null)
-        $projets = Projet::tous($pdo);
-        $projetChoisi = $filtres['project_id'] !== '' ? Projet::trouver($pdo, $filtres['project_id']) : null;
-        if (!$projetChoisi) {
-            $filtres['project_id'] = '';                // projet inexistant dans l'URL -> tous les projets
-        }
-
-        // ===== [E6] PAGINATION : calcul du nombre de pages et de l'offset =====
-        // on compte d'abord pour savoir combien il y a de pages
-        $total = Tache::compter($pdo, $filtres, $_SESSION['id'], isAdmin());
-        $nbPages = max(1, (int)ceil($total / $parPage));
-        $page = min(max(1, $page), $nbPages);          // page hors limites (ex : page=99) -> ramenée dans les limites
-        $offset = ($page - 1) * $parPage;              // ex : page 3 avec 20 par page -> on saute les 40 premières
-        // ===== fin [E6] =====
-
-        // l'admin voit les taches de tout le monde, les autres seulement les leurs (géré dans la fonction)
-        // [E6] on envoie en plus le tri, le sens, le nombre par page et l'offset
-        $result = Tache::lister($pdo, $filtres, $_SESSION['id'], isAdmin(), $tri, $sens, $parPage, $offset);   // tableau d'objets Tache
-        $personnes = isAdmin() ? Tache::proprietaires($pdo) : [];
-    } catch (\PDOException $e) {
-        error_log($e->getMessage());
-        die("Erreur de connexion à la base de données.");
+    // [Projet] tous les projets pour la liste déroulante, et le projet choisi (objet Projet ou null)
+    $projets = Projet::tous();
+    $projetChoisi = $filtres['project_id'] !== '' ? Projet::trouver($filtres['project_id']) : null;
+    if (!$projetChoisi) {
+        $filtres['project_id'] = '';                // projet inexistant dans l'URL -> tous les projets
     }
+
+    // ===== [E6] PAGINATION : calcul du nombre de pages et de l'offset =====
+    // on compte d'abord pour savoir combien il y a de pages
+    $total = Tache::compter($filtres, $utilisateur);
+    $nbPages = max(1, (int)ceil($total / $parPage));
+    $page = min(max(1, $page), $nbPages);          // page hors limites (ex : page=99) -> ramenée dans les limites
+    $offset = ($page - 1) * $parPage;              // ex : page 3 avec 20 par page -> on saute les 40 premières
+    // ===== fin [E6] =====
+
+    // l'admin voit les taches de tout le monde, les autres seulement les leurs (géré dans l'objet Tache)
+    // [E6] on envoie en plus le tri, le sens, le nombre par page et l'offset
+    $result = Tache::lister($filtres, $utilisateur, $tri, $sens, $parPage, $offset);   // tableau d'objets Tache
+    $personnes = $utilisateur->estAdmin() ? User::proprietaires() : [];               // tableau d'objets User
 
     // ===== [E6] LIENS : garder les filtres, le tri et la page d'un clic à l'autre =====
     // construit un lien vers la liste à partir de l'URL actuelle ($_GET)
@@ -158,14 +152,14 @@
         </select>
     </div>
 
-    <?php if (isAdmin()) { ?>
+    <?php if ($utilisateur->estAdmin()) { ?>
         <!-- seulement pour l'admin : les autres ne voient que leurs taches -->
         <div class="form">
             <label for="f-user">Personne</label>
             <select name="user_id" id="f-user">
                 <option value="">Tout le monde</option>
                 <?php foreach ($personnes as $personne) { ?>
-                    <option value="<?= $personne['id'] ?>" <?= $filtres['user_id'] === (int)$personne['id'] ? 'selected' : '' ?>><?= htmlspecialchars($personne['username']) ?></option>
+                    <option value="<?= $personne->getId() ?>" <?= $filtres['user_id'] === $personne->getId() ? 'selected' : '' ?>><?= htmlspecialchars($personne->getUsername()) ?></option>
                 <?php } ?>
             </select>
         </div>
@@ -223,7 +217,7 @@
             <th>Priorité</th>
             <th><?= lienTri('debut', 'Début', $tri, $sens) ?></th>
             <th>Échéance</th>
-            <?php if (isAdmin()) { ?><th>Personne</th><?php } ?>
+            <?php if ($utilisateur->estAdmin()) { ?><th>Personne</th><?php } ?>
             <th></th>
         </tr>
         <?php foreach ($result as $task) { ?>
@@ -241,14 +235,14 @@
                 <td><?= $task->getStartDate() ? date('d/m/Y', strtotime($task->getStartDate())) : '-' ?></td>
                 <td><?= $task->getDueDate() ? date('d/m/Y', strtotime($task->getDueDate())) : '-' ?></td>
 
-                <?php if (isAdmin()) { ?>
+                <?php if ($utilisateur->estAdmin()) { ?>
                     <!-- colonne en plus pour l'admin : à qui est la tache -->
                     <td><?= htmlspecialchars($task->getUsername()) ?></td>
                 <?php } ?>
 
                 <!-- on peut supprimer seulement ses propres taches -->
                 <td>
-                    <?php if ($task->estProprietaire($_SESSION['id'])) { ?>
+                    <?php if ($task->estProprietaire($utilisateur)) { ?>
                         <!-- formulaire POST + jeton au lieu d'un simple lien (protection CSRF) -->
                         <form action="deleteTask.php" method="post" class="inline-form" onsubmit="return confirm('Supprimer cette tâche ?')">
                             <?= csrfField() ?>

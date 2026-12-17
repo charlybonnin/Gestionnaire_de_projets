@@ -3,18 +3,10 @@ include('header.php');
 include('./include/tasks.php');
 
 // si l'utilisateur est pas connecté on le renvoie sur le login
-if (!isset($_SESSION['id'])) {
-    header("Location: ./login.php"); exit();
-}
+$utilisateur = User::exigerConnexion();
 
 // [Projet] liste des projets pour la liste déroulante
-try {
-    $pdo = new PDO($dsn, $user, $pass, $options);
-    $projets = Projet::tous($pdo);
-} catch (\PDOException $e) {
-    error_log($e->getMessage());
-    die("Erreur de connexion à la base de données.");
-}
+$projets = Projet::tous();
 // projet déjà sélectionné si on vient de la liste filtrée sur un projet (?projet=3)
 $projetDefaut = isset($_GET['projet']) && is_string($_GET['projet']) ? (int)$_GET['projet'] : 0;
 ?>

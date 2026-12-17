@@ -1,6 +1,6 @@
 <?php
 session_start();
-require_once(__DIR__.'/include/securite.php');   // pour csrfField() dans les formulaires
+require_once(__DIR__.'/include/bdd.php');   // csrfField() et les objets (BDD, User, Tache, Projet)
 ?>
 <!DOCTYPE html>
 <html lang="fr">

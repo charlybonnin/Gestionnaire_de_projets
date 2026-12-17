@@ -4,33 +4,25 @@
     include("./include/comments.php");
 
     // si l'utilisateur est pas connecté on le renvoie sur le login
-    if (!isset($_SESSION['id'])) {
-        header("Location: ./login.php"); exit();
-    }
+    $utilisateur = User::exigerConnexion();
 
     // le formulaire doit contenir le bon jeton (protection CSRF)
     checkCsrf();
 
-    if (isset($_POST['task_id']) && isset($_POST['content']) && trim($_POST['content']) != '') {
-        try {
-            $pdo = new PDO($dsn, $user, $pass, $options);
-            // on vérifie que l'utilisateur a le droit de voir la tache (la sienne, ou admin)
-            if (Tache::trouver($pdo, $_POST['task_id'], $_SESSION['id'], isAdmin())) {
-                $parent_id = null;
-                // si c'est une réponse : le commentaire parent doit exister et être sur la même tache
-                if (!empty($_POST['parent_id'])) {
-                    $parent = selectCommentById($pdo, $_POST['parent_id']);
-                    if (!$parent || $parent['task_id'] != $_POST['task_id']) {
-                        header("Location: ./task.php?id=".(int)$_POST['task_id']); exit();
-                    }
-                    // une réponse à une réponse est rattachée au commentaire principal (un seul niveau)
-                    $parent_id = $parent['parent_id'] ?? $parent['id'];
+    if (isset($_POST['task_id']) && isset($_POST['content']) && is_string($_POST['content']) && trim($_POST['content']) != '') {
+        // on vérifie que l'utilisateur a le droit de voir la tache (la sienne, ou admin)
+        if (Tache::trouver($_POST['task_id'], $utilisateur)) {
+            $parent_id = null;
+            // si c'est une réponse : le commentaire parent doit exister et être sur la même tache
+            if (!empty($_POST['parent_id'])) {
+                $parent = selectCommentById($_POST['parent_id']);
+                if (!$parent || $parent['task_id'] != $_POST['task_id']) {
+                    header("Location: ./task.php?id=".(int)$_POST['task_id']); exit();
                 }
-                addComment($pdo, $_POST['task_id'], $_SESSION['id'], trim($_POST['content']), $parent_id);
+                // une réponse à une réponse est rattachée au commentaire principal (un seul niveau)
+                $parent_id = $parent['parent_id'] ?? $parent['id'];
             }
-        } catch (\PDOException $e) {
-            error_log($e->getMessage());
-            die("Erreur de connexion à la base de données.");
+            addComment($_POST['task_id'], $utilisateur->getId(), trim($_POST['content']), $parent_id);
         }
         // pour une réponse on revient directement sur la discussion
         $ancre = !empty($parent_id) ? '#comment-'.(int)$parent_id : '';
