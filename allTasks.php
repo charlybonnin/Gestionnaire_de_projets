@@ -195,6 +195,10 @@
     </div>
 </form>
 
+<!-- [Membres] deux colonnes quand un projet est choisi : les tâches à gauche, les membres du projet à droite -->
+<div class="tasks-layout<?= $projetChoisi ? ' with-members' : '' ?>">
+<div class="tasks-main">
+
 <!-- [E6] PAGINATION : position dans la liste, ex "Tâches 11 à 20 sur 25" -->
 <p class="filters-count">
     <?php if ($total > 0) { ?>
@@ -284,3 +288,7 @@
     <?php } ?>
     <!-- ===== fin [E6] ===== -->
 <?php } ?>
+</div><!-- fin .tasks-main -->
+
+<?php if ($projetChoisi) { include('./include/membresProjet.php'); } ?>
+</div><!-- fin .tasks-layout -->

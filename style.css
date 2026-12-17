@@ -324,3 +324,247 @@ tr:hover {
         margin-left: 12px;      /* moins de retrait sur téléphone */
     }
 }
+
+
+/* ===== [Membres] tâches à gauche (~72 %), panneau « Membres du projet » à droite (~28 %) ===== */
+/* la page s'élargit seulement quand le panneau est affiché, pour laisser de la place au tableau */
+body:has(.tasks-layout.with-members) {
+    max-width: var(--section-width);
+}
+.tasks-layout.with-members {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(240px, 27%, 320px);
+    gap: 20px;
+    align-items: start;
+}
+.tasks-main {
+    min-width: 0;
+    overflow-x: auto;           /* le tableau défile plutôt que de déborder */
+}
+
+.members-panel {
+    background-color: white;
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-top: 16px;
+    font-size: 0.85rem;
+    position: sticky;           /* reste visible en faisant défiler un long tableau */
+    top: 16px;
+}
+.members-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-color);
+}
+.members-header h2 {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--grey-color);
+}
+.members-count {
+    display: inline-block;
+    min-width: 20px;
+    padding: 0 6px;
+    margin-left: 4px;
+    border-radius: 10px;
+    background-color: var(--bg-color);
+    color: var(--grey-color);
+    font-size: 0.75rem;
+    text-align: center;
+    vertical-align: middle;
+}
+
+/* petits boutons ronds : « + », crayon, croix */
+.icon-button {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background-color: white;
+    color: var(--grey-color);
+    font-size: 0.8rem;
+    line-height: 1;
+    cursor: pointer;
+    transition-duration: 200ms;
+}
+.icon-button:hover,
+.icon-button:focus-visible,
+.icon-button[aria-expanded="true"] {
+    background-color: var(--bg2-color);
+    border-color: var(--bg2-color);
+    color: white;
+}
+.icon-button.danger:hover,
+.icon-button.danger:focus-visible {
+    background-color: #B5525C;
+    border-color: #B5525C;
+}
+.add-button {
+    font-size: 1.1rem;
+    border: 2px solid var(--bg2-color);
+    color: var(--bg2-color);
+}
+
+/* message après un ajout / une modification / un retrait */
+.members-message {
+    margin: 8px 0 0;
+    padding: 6px 10px;
+    border-radius: 6px;
+}
+.members-message.is-ok {
+    background-color: #E3F1F3;
+    color: #2E6670;
+}
+.members-message.is-error {
+    background-color: #F7E3E5;
+    color: #8A2F38;
+}
+.members-empty {
+    color: var(--grey-color);
+    margin: 10px 0 2px;
+}
+
+/* la liste : seule elle défile quand il y a beaucoup de membres */
+.member-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 360px;
+    overflow-y: auto;
+}
+.member {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+.member:last-child {
+    border-bottom: none;
+}
+.member-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.member-name {
+    font-weight: bold;
+    color: var(--black-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.member-role {
+    color: var(--grey-color);
+    font-size: 0.78rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.member-role.is-chef {
+    color: var(--bg2-color);
+    font-weight: bold;
+}
+.member-actions {
+    display: flex;
+    gap: 4px;
+    opacity: 0.55;              /* discrètes, bien visibles au survol ou au clavier */
+    transition-duration: 200ms;
+}
+.member:hover .member-actions,
+.member:focus-within .member-actions {
+    opacity: 1;
+}
+
+/* pastille avec les initiales (à la place d'une photo de profil) */
+.avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: bold;
+    color: white;
+    letter-spacing: 0.5px;
+}
+.avatar-0 { background-color: #5DA5B3; }
+.avatar-1 { background-color: #394054; }
+.avatar-2 { background-color: #7C8FB0; }
+.avatar-3 { background-color: #3E7F8C; }
+.avatar-4 { background-color: #8A6F9E; }
+.avatar-5 { background-color: #B07C5D; }
+
+/* formulaires d'ajout et de modification du rôle */
+.member-form {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 8px;
+    padding: 8px 10px;
+    background-color: #F2F7F8;
+    border-radius: 6px;
+}
+.member-form[hidden] {
+    display: none;
+}
+.member-edit {
+    grid-column: 1 / -1;        /* sous le membre, sur toute la largeur */
+}
+.member-form-title {
+    margin: 0 0 2px;
+    font-weight: bold;
+    color: var(--grey-color);
+}
+.member-form label {
+    font-size: 0.78rem;
+    color: var(--grey-color);
+}
+.member-form select,
+.member-form input[type="text"] {
+    padding: 5px 8px;
+    border: 1px solid var(--lightgrey-color);
+    border-radius: 6px;
+    font-size: 0.85rem;
+    background-color: white;
+}
+.member-form-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+}
+.small-button {
+    padding: 4px 14px;
+    border-radius: 45px;
+    border: 2px solid var(--bg2-color);
+    background-color: var(--bg2-color);
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    transition-duration: 200ms;
+}
+.small-button:hover {
+    background-color: white;
+    color: var(--bg2-color);
+}
+
+/* tablette et téléphone : le panneau passe sous le tableau, qui garde toute la largeur */
+@media (max-width: 960px) {
+    .tasks-layout.with-members {
+        grid-template-columns: 1fr;
+    }
+    .members-panel {
+        position: static;
+    }
+    .member-actions {
+        opacity: 1;             /* pas de survol sur écran tactile */
+    }
+}
+/* ===== fin [Membres] ===== */
