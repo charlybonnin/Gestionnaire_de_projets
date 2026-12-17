@@ -1,7 +1,6 @@
 <?php
     session_start();
     include("./include/tasks.php");
-    include("./include/comments.php");
 
     // si l'utilisateur est pas connecté on le renvoie sur le login
     $utilisateur = User::exigerConnexion();
@@ -9,24 +8,27 @@
     // le formulaire doit contenir le bon jeton (protection CSRF)
     checkCsrf();
 
-    if (isset($_POST['task_id']) && isset($_POST['content']) && is_string($_POST['content']) && trim($_POST['content']) != '') {
-        // on vérifie que l'utilisateur a le droit de voir la tache (la sienne, ou admin)
-        if (Tache::trouver($_POST['task_id'], $utilisateur)) {
-            $parent_id = null;
-            // si c'est une réponse : le commentaire parent doit exister et être sur la même tache
-            if (!empty($_POST['parent_id'])) {
-                $parent = selectCommentById($_POST['parent_id']);
-                if (!$parent || $parent['task_id'] != $_POST['task_id']) {
-                    header("Location: ./task.php?id=".(int)$_POST['task_id']); exit();
-                }
-                // une réponse à une réponse est rattachée au commentaire principal (un seul niveau)
-                $parent_id = $parent['parent_id'] ?? $parent['id'];
-            }
-            addComment($_POST['task_id'], $utilisateur->getId(), trim($_POST['content']), $parent_id);
-        }
-        // pour une réponse on revient directement sur la discussion
-        $ancre = !empty($parent_id) ? '#comment-'.(int)$parent_id : '';
-        header("Location: ./task.php?id=".(int)$_POST['task_id'].$ancre); exit();
+    // on vérifie que l'utilisateur a le droit de voir la tache (la sienne, ou admin)
+    $tache = isset($_POST['task_id']) ? Tache::trouver($_POST['task_id'], $utilisateur) : null;
+    if (!$tache) {
+        header("Location: ./index.php"); exit();
     }
-    header("Location: ./index.php"); exit();
+
+    // l'objet Commentaire nettoie le contenu lui-même (espaces retirés)
+    $commentaire = new Commentaire($tache->getId(), $utilisateur->getId(), $_POST['content'] ?? '');
+
+    // si c'est une réponse : le commentaire parent doit exister et être sur la même tache
+    // (une réponse à une réponse est rattachée au commentaire principal : un seul niveau)
+    if (!empty($_POST['parent_id']) && !$commentaire->repondreA(Commentaire::trouver($_POST['parent_id']))) {
+        header("Location: ./task.php?id=".$tache->getId()); exit();
+    }
+
+    // contenu obligatoire
+    if (count($commentaire->valider()) == 0) {
+        $commentaire->ajouter();
+    }
+
+    // pour une réponse on revient directement sur la discussion
+    $ancre = $commentaire->estReponse() ? '#comment-'.$commentaire->getParentId() : '';
+    header("Location: ./task.php?id=".$tache->getId().$ancre); exit();
 ?>

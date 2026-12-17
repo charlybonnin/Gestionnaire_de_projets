@@ -1,7 +1,6 @@
 <?php
 include('header.php');
 include('./include/tasks.php');
-include('./include/comments.php');
 
 // si l'utilisateur est pas connecté on le renvoie sur le login
 $utilisateur = User::exigerConnexion();
@@ -11,12 +10,19 @@ if (!isset($_GET['id'])) {
 }
 
 $task = Tache::trouver($_GET['id'], $utilisateur);   // objet Tache : la sienne, ou n'importe laquelle pour l'admin
-$comments = $task ? selectCommentsByTask($task->getId()) : [];
-$projets = Projet::tous();      // [Projet] pour la liste déroulante du formulaire de modification
 
 // la tache existe pas ou appartient à quelqu'un d'autre
 if (!$task) {
     header("Location: ./index.php"); exit();
+}
+
+$projets = Projet::tous();      // [Projet] pour la liste déroulante du formulaire de modification
+
+// commentaires principaux (objets Commentaire), avec leurs réponses rangées dedans
+$threads = Commentaire::parTache($task->getId());
+$nbReponses = 0;
+foreach ($threads as $comment) {
+    $nbReponses += count($comment->getReponses());
 }
 
 $statuts = getStatuts();
@@ -33,10 +39,6 @@ $editCommentId = $_GET['editComment'] ?? null;
 
 // id du commentaire auquel on est en train de répondre (s'il y en a un)
 $replyToId = $_GET['reply'] ?? null;
-
-// commentaires principaux avec leurs réponses rangées dedans
-$threads = groupCommentsWithReplies($comments);
-$nbReponses = count($comments) - count($threads);
 ?>
 
 <!-- [Projet] retour sur la liste du projet de la tâche -->
@@ -133,36 +135,36 @@ $nbReponses = count($comments) - count($threads);
                 <?php if ($nbReponses > 0) { ?><small>· <?= $nbReponses ?> réponse<?= $nbReponses > 1 ? 's' : '' ?></small><?php } ?>
             </h2>
 
-            <?php if (count($comments) == 0) { echo '<p>Aucun commentaire pour le moment.</p>'; } ?>
+            <?php if (count($threads) == 0) { echo '<p>Aucun commentaire pour le moment.</p>'; } ?>
 
             <?php foreach ($threads as $comment) { ?>
                 <div class="comment-thread">
                     <?php
                         // le commentaire principal
-                        $c = $comment; $estReponse = false; $auteurParent = null;
+                        $c = $comment; $auteurParent = null;
                         include('./include/commentItem.php');
                     ?>
 
-                    <?php if (count($comment['replies']) > 0 || $replyToId == $comment['id']) { ?>
+                    <?php if (count($comment->getReponses()) > 0 || $replyToId == $comment->getId()) { ?>
                         <div class="comment-replies">
-                            <?php foreach ($comment['replies'] as $reply) {
+                            <?php foreach ($comment->getReponses() as $reply) {
                                 // les réponses, en retrait sous le commentaire
-                                $c = $reply; $estReponse = true; $auteurParent = $comment['username'];
+                                $c = $reply; $auteurParent = $comment->getUsername();
                                 include('./include/commentItem.php');
                             } ?>
 
-                            <?php if ($replyToId == $comment['id']) { ?>
+                            <?php if ($replyToId == $comment->getId()) { ?>
                                 <!-- formulaire de réponse (différent de l'ajout d'un commentaire) -->
                                 <form action="sendComment.php" method="post" class="reply-form" id="reply-form">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="task_id" value="<?= $task->getId() ?>" />
-                                    <input type="hidden" name="parent_id" value="<?= $comment['id'] ?>" />
+                                    <input type="hidden" name="parent_id" value="<?= $comment->getId() ?>" />
                                     <div class="form">
-                                        <label for="reply-content">Répondre à <?= htmlspecialchars($comment['username']) ?></label>
+                                        <label for="reply-content">Répondre à <?= htmlspecialchars($comment->getUsername()) ?></label>
                                         <textarea name="content" id="reply-content" required autofocus></textarea>
                                     </div>
                                     <input type="submit" value="Répondre" />
-                                    <a href="./task.php?id=<?= $task->getId() ?>#comment-<?= $comment['id'] ?>">Annuler</a>
+                                    <a href="./task.php?id=<?= $task->getId() ?>#comment-<?= $comment->getId() ?>">Annuler</a>
                                 </form>
                             <?php } ?>
                         </div>
