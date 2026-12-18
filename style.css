@@ -568,3 +568,431 @@ body:has(.tasks-layout.with-members) {
     }
 }
 /* ===== fin [Membres] ===== */
+
+
+/* =====================================================================
+   Tableau de bord (dashboard.php)
+   ===================================================================== */
+/* la page s'élargit pour le tableau de bord (comme pour le panneau des membres) */
+body:has(.dashboard) {
+    max-width: var(--section-width);
+}
+.dashboard {
+    --accent-text: #2B6874;     /* version foncée de --bg2-color : contraste AA sur blanc (6,3:1) */
+    --late-color: #A3262F;
+}
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+.dashboard a:focus-visible,
+.dashboard select:focus-visible,
+.dashboard input:focus-visible {
+    outline: 3px solid var(--grey-color);
+    outline-offset: 2px;
+}
+.dashboard .empty {
+    background-color: white;
+    border-radius: 8px;
+    padding: 16px;
+    color: var(--grey-color);
+}
+.nowrap {
+    white-space: nowrap;
+}
+
+/* ----- 1. accueil ----- */
+.dashboard-welcome {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px 24px;
+    padding: 20px 24px;
+    border-radius: 10px;
+    background: linear-gradient(120deg, var(--grey-color), var(--accent-text));
+    color: white;
+}
+.dashboard-welcome h1 {
+    margin: 0 0 4px;
+    font-size: 1.7rem;
+}
+.dashboard-welcome p {
+    margin: 0;
+}
+.welcome-side {
+    text-align: right;
+}
+.today {
+    font-weight: bold;
+    font-size: 1.05rem;
+}
+.welcome-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px 14px;
+    margin-top: 6px !important;
+    font-size: 0.9rem;
+}
+.dashboard-welcome a {
+    color: white;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* ----- 2. cartes statistiques ----- */
+.stat-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    list-style: none;
+    margin: 18px 0;
+    padding: 0;
+}
+.stat-card {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 18px;
+    background-color: white;
+    border-radius: 8px;
+    border-left: 5px solid var(--lightgrey-color);
+}
+.stat-number {
+    font-size: 2.1rem;
+    font-weight: bold;
+    color: var(--black-color);
+}
+.stat-label {
+    font-weight: bold;
+    color: var(--grey-color);
+}
+.stat-detail {
+    font-size: 0.8rem;
+    color: var(--grey-color);
+}
+.stat-projets    { border-left-color: var(--grey-color); }
+.stat-taches     { border-left-color: var(--bg2-color); }
+.stat-a-realiser { border-left-color: #D9822B; }
+.stat-terminees  { border-left-color: #2E7D46; }
+
+/* ----- titres de section ----- */
+.dashboard-section {
+    margin-top: 28px;
+}
+.dashboard-section h2 {
+    font-size: 1.25rem;
+    color: var(--black-color);
+    margin: 0 0 12px;
+}
+
+/* ----- 3. cartes projets ----- */
+.project-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 14px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.project-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px;
+    background-color: white;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+}
+.project-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+}
+.project-card h3 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+.project-role,
+.project-counts,
+.project-desc {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--grey-color);
+}
+.project-desc {
+    /* courte description : coupée à 2 lignes (texte complet au survol) */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.project-status {
+    flex: 0 0 auto;
+    padding: 2px 10px;
+    border-radius: 10px;
+    font-size: 0.75rem;
+    font-weight: bold;
+    white-space: nowrap;
+}
+.project-status-en_cours   { background-color: #D7ECF0; color: #1F5A66; }
+.project-status-en_attente { background-color: #FBEBCF; color: #6E4300; }
+.project-status-termine    { background-color: #DDF0E1; color: #1E5B2E; }
+.progress {
+    height: 8px;
+    margin-top: 4px;
+    background-color: var(--bg-color);
+    border-radius: 4px;
+    overflow: hidden;
+}
+.progress-bar {
+    display: block;
+    height: 100%;
+    background-color: #2E7D46;
+    border-radius: 4px;
+}
+.project-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 4px 0 0;
+}
+.progress-value {
+    font-weight: bold;
+    font-size: 0.85rem;
+}
+.project-button {
+    padding: 5px 14px;
+    border-radius: 45px;
+    background-color: var(--accent-text);
+    border: 2px solid var(--accent-text);
+    color: white;
+    font-size: 0.85rem;
+}
+.project-button:hover {
+    background-color: white;
+    color: var(--accent-text);
+    text-decoration: none;
+}
+
+/* ----- 4. toutes mes tâches ----- */
+.all-tasks {
+    background-color: white;
+    border-radius: 10px;
+    padding: 16px 20px;
+}
+.all-tasks .filters {
+    background-color: var(--bg-color);
+    margin: 0 0 12px;
+}
+.form-check {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+}
+.task-list {
+    border: none;
+    letter-spacing: 0;
+    font-size: 0.9rem;
+}
+.task-list caption {
+    caption-side: top;
+    text-align: left;
+    padding: 0 0 8px;
+    font-weight: normal;
+    color: var(--grey-color);
+    font-size: 0.85rem;
+}
+.task-list th {
+    text-align: left;
+    background-color: var(--bg-color);
+    border: none;
+}
+.task-list td {
+    border: none;
+    border-bottom: 1px solid var(--border-color);
+    text-align: left !important;
+    vertical-align: middle;
+}
+.task-list tbody tr:nth-of-type(even) {
+    background-color: transparent;
+}
+.task-list tbody tr:hover {
+    background-color: #F4F6F9;
+}
+/* code couleur du statut : une barre de couleur à gauche de chaque ligne (en plus du badge) */
+.task-row td:first-child {
+    border-left: 4px solid transparent;
+}
+.task-row.status-new       td:first-child { border-left-color: #6B7A99; }
+.task-row.status-doing     td:first-child { border-left-color: var(--bg2-color); }
+.task-row.status-waiting   td:first-child { border-left-color: #D9822B; }
+.task-row.status-done      td:first-child { border-left-color: #2E7D46; }
+.task-row.status-abandoned td:first-child { border-left-color: #A3A8B4; }
+.task-row.status-done .task-name,
+.task-row.status-abandoned .task-name {
+    color: var(--grey-color);
+}
+.task-list tbody tr.task-row.is-late {
+    background-color: #FCEDEE;
+}
+.task-name a {
+    color: var(--accent-text);
+}
+/* nom du projet bien visible sur chaque tâche */
+.project-tag {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 6px;
+    background-color: var(--grey-color);
+    color: white;
+    font-size: 0.8rem;
+    font-weight: bold;
+}
+.project-tag-none {
+    background-color: var(--bg-color);
+    color: var(--grey-color);
+    font-style: italic;
+}
+.me-tag {
+    color: var(--grey-color);
+    font-size: 0.8rem;
+}
+
+/* badges statut / priorité : couleur + texte, toutes les paires dépassent 4,5:1 */
+.badge {
+    font-weight: bold;
+    white-space: nowrap;
+}
+.badge-status-new       { background-color: #E3E8F2; color: #2C3A57; }
+.badge-status-doing     { background-color: #D7ECF0; color: #1F5A66; }
+.badge-status-waiting   { background-color: #FBEBCF; color: #6E4300; }
+.badge-status-done      { background-color: #DDF0E1; color: #1E5B2E; }
+.badge-status-abandoned { background-color: #E6E6E6; color: #4A4A4A; }
+.badge-prio-1 { background-color: #EEF0F4; color: var(--grey-color); }
+.badge-prio-2 { background-color: #E1ECF7; color: #1F4E79; }
+.badge-prio-3 { background-color: #F9E0E2; color: #8A1F2B; }
+.badge-late   { background-color: var(--late-color); color: white; margin-left: 4px; }
+
+/* téléphone : chaque tâche devient une carte */
+@media (max-width: 700px) {
+    .welcome-side {
+        text-align: left;
+    }
+    .welcome-links {
+        justify-content: flex-start;
+    }
+    .task-list thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+    }
+    .task-list,
+    .task-list tbody,
+    .task-list tr,
+    .task-list td {
+        display: block;
+    }
+    .task-list tr {
+        border: 1px solid var(--border-color);
+        border-left: 4px solid var(--lightgrey-color);
+        border-radius: 8px;
+        margin-bottom: 10px;
+        padding: 6px 10px;
+    }
+    .task-row.status-new       { border-left-color: #6B7A99; }
+    .task-row.status-doing     { border-left-color: var(--bg2-color); }
+    .task-row.status-waiting   { border-left-color: #D9822B; }
+    .task-row.status-done      { border-left-color: #2E7D46; }
+    .task-row.status-abandoned { border-left-color: #A3A8B4; }
+    .task-row td:first-child {
+        border-left: none;
+    }
+    .task-list td {
+        display: flex;
+        gap: 8px;
+        border-bottom: none;
+        padding: 3px 0;
+    }
+    .task-list td::before {
+        content: attr(data-label);
+        flex: 0 0 95px;
+        font-weight: bold;
+        color: var(--grey-color);
+    }
+}
+/* compteur, barre et bouton toujours en bas de la carte : alignés d'une carte à l'autre */
+.project-card .project-counts {
+    margin-top: auto;
+}
+@media (max-width: 700px) {
+    .task-list caption {
+        display: block;     /* sinon la légende reste coincée dans une colonne étroite */
+    }
+}
+
+/* recherche par nom : le champ le plus large de la barre de filtres */
+.form-search {
+    flex: 1 1 220px;
+}
+.all-tasks .filters input[type="search"],
+.all-tasks .filters select {
+    padding: 6px 10px;
+    border: 1px solid #7C8597;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    background-color: white;
+}
+.all-tasks .filters label {
+    font-weight: bold;
+    color: var(--grey-color);
+    margin-bottom: 3px;
+}
+.all-tasks .filters .form-check label {
+    margin: 0;
+    font-weight: normal;
+    color: var(--black-color);
+}
+/* états vides : un cadre clair avec quoi faire ensuite */
+.dashboard .empty {
+    border: 1px dashed var(--lightgrey-color);
+    text-align: center;
+}
+.dashboard .empty p {
+    margin: 4px 0;
+}
+.all-tasks .empty {
+    background-color: #F8F9FB;
+}
+
+/* tablette (701 à 1000 px) : le tableau des tâches défile plutôt que d'écraser ses colonnes */
+@media (min-width: 701px) and (max-width: 1000px) {
+    .all-tasks {
+        overflow-x: auto;
+    }
+    .task-list {
+        min-width: 720px;
+    }
+}
+/* 4 cartes statistiques sur une ligne dès la tablette, 2 x 2 sur mobile */
+.stat-cards {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+@media (min-width: 701px) and (max-width: 1000px) {
+    .task-list {
+        min-width: 640px;
+    }
+}

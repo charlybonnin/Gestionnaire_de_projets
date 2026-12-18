@@ -13,7 +13,7 @@
         // le mot de passe est hashé dans la base : l'objet le vérifie avec password_verify
         if ($utilisateur && $utilisateur->verifierMotDePasse($_POST['password'])) {
             $utilisateur->connecter();      // nouvel id de session + id, login et rôle dans $_SESSION
-            header("Location: ./index.php"); exit();
+            header("Location: ./dashboard.php"); exit();   // tableau de bord juste après la connexion
         }
         header("Location: ./login.php?erreur=1"); exit();
     }
