@@ -973,94 +973,228 @@ a.add-button-secondary {
 }
 
 /* =====================================================================
-   Tableau de bord (dashboard.php)
+   Tableau de bord (dashboard.php) : panneaux, jauges circulaires, grands chiffres
    ===================================================================== */
-.stat-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
-    gap: 12px;
-    list-style: none;
-    margin: 0 0 20px;
-    padding: 0;
+.dashboard {
+    --gauge-green:  #00875A;  --gauge-green-text:  #007A51;
+    --gauge-orange: #F08C00;  --gauge-orange-text: #A35C00;
+    --gauge-red:    #E31937;  --gauge-red-text:    #C8102E;
+    --gauge-blue:   #8FA6DC;  --gauge-blue-text:   #3F5FA8;
+    --gauge-teal:   #5DA5B3;  --gauge-teal-text:   var(--bg2-dark-color);
+    --gauge-grey:   #A3A8B4;  --gauge-grey-text:   #5A5F6B;
 }
-.stat-card {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    height: 100%;
-    box-sizing: border-box;
-    padding: 14px 16px;
-    background-color: white;
-    border-radius: 8px;
-    border-top: 4px solid var(--lightgrey-color);
-    color: var(--black-color);
-    transition-duration: 200ms;
-}
-.stat-card:hover {
-    text-decoration: none;
-    box-shadow: 0 4px 14px rgba(57, 64, 84, 0.15);
-    transform: translateY(-1px);
-}
-.stat-number {
-    font-size: 2rem;
-    font-weight: bold;
-}
-.stat-label {
-    color: var(--grey-color);
-    font-weight: normal;
-    font-size: 0.9rem;
-}
-.card-done  { border-top-color: #2E7D46; }
-.card-doing { border-top-color: var(--bg2-dark-color); }
-.card-late  { border-top-color: var(--danger-color); }
-.card-late .stat-number { color: var(--danger-color); }
-.card-soon  { border-top-color: #B8730A; }
 
-.dashboard-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 16px;
-    margin-bottom: 16px;
-}
-.dashboard-grid-2 {
-    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-}
-.dashboard-panel {
+/* un panneau : fond blanc, titre à gauche, bouton « Actualiser » à droite */
+.panel {
     background-color: white;
-    border-radius: 8px;
-    padding: 14px 18px;
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(28, 28, 31, 0.12);
+    padding: 12px 18px 18px;
     margin-bottom: 16px;
     min-width: 0;
 }
-.dashboard-grid .dashboard-panel {
-    margin-bottom: 0;
+.panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
 }
-.dashboard-panel h2 {
-    margin: 0 0 10px;
-    font-size: 1rem;
-    color: var(--grey-color);
+.panel-header h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--black-color);
 }
-.big-percent {
-    font-size: 2.2rem;
-    font-weight: bold;
-    margin: 0 0 8px;
+.refresh-button {
+    border-color: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.refresh-button svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.refresh-button.is-loading svg {
+    animation: tourne 0.8s linear infinite;
+}
+@keyframes tourne {
+    to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .refresh-button.is-loading svg { animation: none; opacity: 0.5; }
+}
+.panel[aria-busy="true"] .panel-body {
+    opacity: 0.6;
 }
 
-/* barre de progression */
+/* rangées de panneaux côte à côte (passent les unes sous les autres sur petit écran) */
+.panel-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+.panel-row > .panel {
+    margin-bottom: 0;
+}
+.panel-row-2 {
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+}
+@media (min-width: 1000px) {
+    .panel-wide {
+        grid-column: span 2;
+    }
+}
+
+/* ===== jauge circulaire : anneau + chiffre au centre + libellé à côté ===== */
+.gauge-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 12px 24px;
+}
+.gauge-grid-small {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+.gauge-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.gauge-item {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    color: var(--black-color);
+    font-weight: normal;
+}
+.gauge-item:hover {
+    background-color: #F4F6F9;
+    text-decoration: none;
+}
+.gauge-item:hover .gauge-label {
+    text-decoration: underline;
+}
+.gauge {
+    position: relative;
+    flex: 0 0 auto;
+    width: 112px;
+    height: 112px;
+}
+.gauge-grid-small .gauge,
+.gauge-list .gauge {
+    width: 84px;
+    height: 84px;
+}
+.gauge svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);          /* l'anneau commence en haut, comme une horloge */
+}
+.gauge circle {
+    fill: none;
+    stroke-width: 12;
+}
+.gauge-track {
+    stroke: #D9DCE2;
+}
+.gauge-value {
+    stroke-linecap: butt;
+}
+.gauge-number {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.4rem;
+    font-weight: bold;
+}
+.gauge-grid-small .gauge-number,
+.gauge-list .gauge-number {
+    font-size: 1.7rem;
+}
+.gauge-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.gauge-label {
+    font-size: 1.1rem;
+    font-weight: bold;
+}
+.gauge-grid-small .gauge-label,
+.gauge-list .gauge-label {
+    font-size: 1rem;
+}
+.gauge-detail {
+    font-size: 0.85rem;
+    color: var(--grey-color);
+}
+/* couleurs : l'anneau en couleur vive, le chiffre en version foncée (contraste AA sur blanc) */
+.gauge-green  .gauge-value { stroke: var(--gauge-green); }   .gauge-green  .gauge-number { color: var(--gauge-green-text); }
+.gauge-orange .gauge-value { stroke: var(--gauge-orange); }  .gauge-orange .gauge-number { color: var(--gauge-orange-text); }
+.gauge-red    .gauge-value { stroke: var(--gauge-red); }     .gauge-red    .gauge-number { color: var(--gauge-red-text); }
+.gauge-blue   .gauge-value { stroke: var(--gauge-blue); }    .gauge-blue   .gauge-number { color: var(--gauge-blue-text); }
+.gauge-teal   .gauge-value { stroke: var(--gauge-teal); }    .gauge-teal   .gauge-number { color: var(--gauge-teal-text); }
+.gauge-grey   .gauge-value { stroke: var(--gauge-grey); }    .gauge-grey   .gauge-number { color: var(--gauge-grey-text); }
+
+/* ===== grands chiffres : « 6 Tous », « 4 En retard » ===== */
+.big-stats {
+    display: flex;
+    justify-content: space-around;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 0 4px;
+}
+.big-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    min-width: 90px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    color: var(--black-color);
+}
+.big-stat:hover {
+    background-color: #F4F6F9;
+    text-decoration: none;
+}
+.big-stat-number {
+    font-size: 2.6rem;
+    font-weight: bold;
+    line-height: 1;
+    color: var(--grey-color);
+}
+.big-stat.is-alert .big-stat-number {
+    color: var(--gauge-red-text);
+}
+.big-stat-label {
+    font-size: 1rem;
+}
+
+/* ===== tableaux et barre de progression du détail par projet ===== */
 .progress {
-    height: 12px;
-    background-color: var(--bg-color);
-    border-radius: 6px;
+    height: 8px;
+    background-color: #D9DCE2;
+    border-radius: 4px;
     overflow: hidden;
 }
 .progress-bar {
     display: block;
     height: 100%;
-    background-color: var(--bg2-dark-color);
-    border-radius: 6px;
+    background-color: var(--gauge-green);
 }
 .progress-small {
-    height: 8px;
     min-width: 80px;
     flex: 1;
 }
@@ -1070,71 +1204,34 @@ a.add-button-secondary {
     gap: 8px;
     white-space: nowrap;
 }
-
-/* barres horizontales (répartition par statut / priorité) */
-.bar-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-.bar-row {
-    display: grid;
-    grid-template-columns: 110px minmax(0, 1fr) 36px;
-    align-items: center;
-    gap: 10px;
-    padding: 5px 4px;
-    border-radius: 6px;
-    color: var(--black-color);
-}
-.bar-row:hover {
-    background-color: var(--bg-color);
-    text-decoration: none;
-}
-.bar-track {
-    height: 10px;
-    background-color: var(--bg-color);
-    border-radius: 5px;
-    overflow: hidden;
-}
-.bar {
-    display: block;
-    height: 100%;
-    border-radius: 5px;
-    min-width: 2px;
-}
-.bar-value {
-    text-align: right;
-}
-.bar-status-new       { background-color: #6B7A99; }
-.bar-status-doing     { background-color: var(--bg2-dark-color); }
-.bar-status-waiting   { background-color: #C98A1B; }
-.bar-status-done      { background-color: #2E7D46; }
-.bar-status-abandoned { background-color: #9A9A9A; }
-.bar-prio-1 { background-color: #8E97AB; }
-.bar-prio-2 { background-color: #3D6FA0; }
-.bar-prio-3 { background-color: var(--danger-color); }
-
 .table-scroll {
     overflow-x: auto;
 }
 .dashboard-table {
     margin-top: 0;
     border: 1px solid var(--border-color);
+    letter-spacing: 0;
 }
-.dashboard-table th {
-    text-align: left;
-}
-.dashboard-table td {
-    text-align: left;
-}
+.dashboard-table th,
+.dashboard-table td,
 .dashboard-table tfoot th {
     text-align: left;
 }
 .row-no-project th a {
     font-style: italic;
 }
-.dashboard-footer {
-    text-align: center;
+
+@media (max-width: 700px) {
+    .gauge {
+        width: 84px;
+        height: 84px;
+    }
+    .gauge-number {
+        font-size: 1.7rem;
+    }
+    .panel-row-2 {
+        grid-template-columns: 1fr;
+    }
 }
 
 /* ajustements de largeur : le tableau tient dans 1200 px sans défilement horizontal */
@@ -1172,4 +1269,57 @@ a.add-button-secondary {
         flex: 1 1 0;
         min-width: 0;
     }
+}
+
+/* grands chiffres : une colonne par chiffre, sur une seule ligne tant que la place le permet */
+.big-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+}
+.big-stat {
+    min-width: 0;
+    padding: 8px 4px;
+}
+.big-stat-label {
+    font-size: 0.95rem;
+    text-align: center;
+}
+.big-stats {
+    grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+    gap: 4px;
+}
+.big-stat-label {
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+/* valeur longue au centre de la jauge (ex : « 50 % ») : plus petite pour rester dans l'anneau */
+.gauge .gauge-number.is-long {
+    font-size: 1.45rem;
+}
+.gauge-grid-small .gauge-number.is-long,
+.gauge-list .gauge-number.is-long {
+    font-size: 1.1rem;
+}
+/* rangée « avancement / statuts / priorités » : 4 colonnes sur grand écran (statuts sur 2) */
+@media (min-width: 1000px) {
+    .panel-row-4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+#panel-avancement .panel-body {
+    display: flex;
+    align-items: center;
+    min-height: calc(100% - 40px);
+}
+/* avancement global : jauge et libellé l'un sous l'autre, centrés */
+#panel-avancement .panel-body {
+    justify-content: center;
+}
+#panel-avancement .gauge-item {
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+}
+#panel-avancement .gauge-text {
+    align-items: center;
 }

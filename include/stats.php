@@ -27,9 +27,13 @@
         [$vis, $params] = statsVisibles($utilisateur);
         $params['aujourdhui']  = date('Y-m-d');
         $params['aujourdhui2'] = date('Y-m-d');                  // un paramètre ne peut servir qu'une fois
+        $params['aujourdhui3'] = date('Y-m-d');
         $params['dans7jours']  = date('Y-m-d', strtotime('+7 days'));
 
         $ligne = BDD::ligne("SELECT COUNT(*) AS taches,
+                    SUM(status NOT IN ('done', 'abandoned')) AS ouvertes,
+                    SUM(status = 'new')   AS nouvelles,
+                    SUM(status = 'new' AND due_date < :aujourdhui3) AS nouvelles_retard,
                     SUM(status = 'done')  AS terminees,
                     SUM(status = 'doing') AS en_cours,
                     SUM(status NOT IN ('done', 'abandoned') AND due_date < :aujourdhui) AS en_retard,
@@ -46,6 +50,9 @@
         return [
             'projets'      => (int)$projets,
             'taches'       => (int)$ligne['taches'],
+            'ouvertes'     => (int)$ligne['ouvertes'],           // ni terminées ni abandonnées
+            'nouvelles'    => (int)$ligne['nouvelles'],          // statut « Nouveau » (pas encore commencées)
+            'nouvelles_retard' => (int)$ligne['nouvelles_retard'],
             'commentaires' => (int)$commentaires,
             'terminees'    => (int)$ligne['terminees'],
             'en_cours'     => (int)$ligne['en_cours'],
@@ -112,6 +119,7 @@
         }
         foreach ($lignes as &$l) {
             $l['pourcent'] = pourcentage($l['statuts']['done'], $l['total']);
+            $l['ouvertes'] = $l['total'] - $l['statuts']['done'] - $l['statuts']['abandoned'];
         }
         unset($l);
         return array_values($lignes);

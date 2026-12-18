@@ -5,7 +5,7 @@
 
     // paramètres que la liste comprend (tous les autres sont ignorés)
     const PARAMS_LISTE = ['projet', 'priority', 'status', 'user_id', 'date_from', 'date_to',
-                          'echeance', 'commentaires', 'sort', 'order', 'limit', 'page'];
+                          'echeance', 'commentaires', 'ouvertes', 'sort', 'order', 'limit', 'page'];
 
     /**
      * Adresse de la liste avec les paramètres donnés, ex : urlTaches(['status' => 'done'])

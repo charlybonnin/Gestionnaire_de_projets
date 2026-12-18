@@ -20,6 +20,7 @@
         'date_to'      => Tache::dateValide(paramGet('date_to')) ?? '',
         'echeance'     => isset(Tache::FILTRES_ECHEANCE[paramGet('echeance')]) ? paramGet('echeance') : '',   // retard / semaine
         'commentaires' => paramGet('commentaires') === '1' ? 1 : '',
+        'ouvertes'     => paramGet('ouvertes') === '1' ? 1 : '',     // ni terminées ni abandonnées
     ];
 
     // [Projet] projet choisi : '' = tous, 'aucun' = tâches sans projet, sinon l'id d'un projet qui existe
@@ -66,6 +67,7 @@
         'date_to'      => $filtres['date_to'],
         'echeance'     => $filtres['echeance'],
         'commentaires' => $filtres['commentaires'],
+        'ouvertes'     => $filtres['ouvertes'],
         'sort'         => $tri !== 'id' ? $tri : '',
         'order'        => $sens !== 'asc' ? $sens : '',
         'limit'        => $parPage !== 10 ? $parPage : '',
@@ -194,6 +196,11 @@
     <div class="form">
         <label for="f-to">au</label>
         <input type="date" name="date_to" id="f-to" value="<?= $filtres['date_to'] ?>" />
+    </div>
+
+    <div class="form form-check">
+        <input type="checkbox" name="ouvertes" id="f-ouvertes" value="1" <?= $filtres['ouvertes'] ? 'checked' : '' ?> />
+        <label for="f-ouvertes">À faire seulement</label>
     </div>
 
     <div class="form form-check">

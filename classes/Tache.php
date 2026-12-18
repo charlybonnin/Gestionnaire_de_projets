@@ -259,6 +259,9 @@ class Tache
             }
             $params['aujourdhui'] = date('Y-m-d');
         }
+        if (!empty($filtres['ouvertes'])) {
+            $where .= " AND tasks.status NOT IN ('done', 'abandoned')";   // tâches encore à faire
+        }
         if (!empty($filtres['commentaires'])) {
             $where .= " AND EXISTS (SELECT 1 FROM comments WHERE comments.task_id = tasks.id)";
         }
