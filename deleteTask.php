@@ -1,6 +1,7 @@
 <?php
     session_start();
     include("./include/tasks.php");
+    require_once("./include/urls.php");
 
     // si l'utilisateur est pas connecté on le renvoie sur le login
     $utilisateur = User::exigerConnexion();
@@ -11,5 +12,6 @@
     if (isset($_POST['id'])){
         Tache::supprimer($_POST['id'], $utilisateur);   // seulement si c'est sa tâche
     }
-    header("Location: ./index.php"); exit(); //redirige vers index pour mettre à jour direct la page
+    // retour sur la même liste (filtres, tri, page) ; urlTaches() ne garde que les paramètres connus
+    header("Location: ".urlTaches(paramsDepuisRetour($_POST['retour'] ?? ''))); exit();
 ?>

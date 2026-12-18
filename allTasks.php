@@ -1,5 +1,5 @@
 <?php
-    include('./include/tasks.php');
+    include_once('./include/tasks.php');
     // $utilisateur (objet User connecté) vient de index.php, qui inclut ce fichier
 
     $statuts = getStatuts();
@@ -11,63 +11,72 @@
         return isset($_GET[$nom]) && is_string($_GET[$nom]) ? $_GET[$nom] : '';
     }
 
-    // on récupère les filtres envoyés par le formulaire (méthode GET, donc dans l'URL)
-    // on garde seulement les valeurs autorisées
-    // [E6] on passe par paramGet() au lieu de $_GET directement
+    // ===== FILTRES : on garde seulement les valeurs autorisées =====
     $filtres = [
-        'priority'  => isset($priorites[paramGet('priority')]) ? (int)paramGet('priority') : '',
-        'status'    => isset($statuts[paramGet('status')]) ? paramGet('status') : '',
-        'user_id'   => $utilisateur->estAdmin() && ctype_digit(paramGet('user_id')) ? (int)paramGet('user_id') : '',   // filtre réservé à l'admin
-        'date_from' => preg_match('/^\d{4}-\d{2}-\d{2}$/', paramGet('date_from')) ? paramGet('date_from') : '',
-        'date_to'   => preg_match('/^\d{4}-\d{2}-\d{2}$/', paramGet('date_to')) ? paramGet('date_to') : '',
+        'priority'     => isset($priorites[paramGet('priority')]) ? (int)paramGet('priority') : '',
+        'status'       => isset($statuts[paramGet('status')]) ? paramGet('status') : '',
+        'user_id'      => $utilisateur->estAdmin() && ctype_digit(paramGet('user_id')) ? (int)paramGet('user_id') : '',   // filtre réservé à l'admin
+        'date_from'    => Tache::dateValide(paramGet('date_from')) ?? '',
+        'date_to'      => Tache::dateValide(paramGet('date_to')) ?? '',
+        'echeance'     => isset(Tache::FILTRES_ECHEANCE[paramGet('echeance')]) ? paramGet('echeance') : '',   // retard / semaine
+        'commentaires' => paramGet('commentaires') === '1' ? 1 : '',
     ];
-    // est-ce qu'au moins un filtre est rempli ?
-    $filtreActif = count(array_filter($filtres)) > 0;
 
-    // [Projet] projet choisi dans la liste déroulante (?projet=3) ; '' = tous les projets
-    // on vérifie plus bas, une fois connecté à la base, que ce projet existe vraiment
-    // (il n'est pas compté dans $filtreActif : "Réinitialiser" vide les filtres mais garde le projet)
-    $filtres['project_id'] = ctype_digit(paramGet('projet')) ? (int)paramGet('projet') : '';
-
-    // ===== [E6] TRI : lecture des paramètres ?sort= et ?order= =====
-    // on accepte seulement les valeurs de la liste blanche, sinon tri par N° croissant
-    $tri  = array_key_exists(paramGet('sort'), Tache::COLONNES_TRI) ? paramGet('sort') : 'id';
-    $sens = paramGet('order') === 'desc' ? 'desc' : 'asc';
-    // ===== fin [E6] =====
-
-    // ===== [E6] PAGINATION : lecture des paramètres ?limit= et ?page= =====
-    // 10, 20 ou 30 taches par page (10 par défaut), page = nombre entier
-    $choixParPage = [10, 20, 30];
-    $parPage = in_array((int)paramGet('limit'), $choixParPage) ? (int)paramGet('limit') : 10;
-    $page = ctype_digit(paramGet('page')) ? (int)paramGet('page') : 1;
-    // ===== fin [E6] =====
-
-    // [Projet] tous les projets pour la liste déroulante, et le projet choisi (objet Projet ou null)
+    // [Projet] projet choisi : '' = tous, 'aucun' = tâches sans projet, sinon l'id d'un projet qui existe
     $projets = Projet::tous();
-    $projetChoisi = $filtres['project_id'] !== '' ? Projet::trouver($filtres['project_id']) : null;
-    if (!$projetChoisi) {
-        $filtres['project_id'] = '';                // projet inexistant dans l'URL -> tous les projets
+    $projetChoisi = null;
+    if (paramGet('projet') === 'aucun') {
+        $filtres['project_id'] = 'aucun';
+    } else {
+        $projetChoisi = ctype_digit(paramGet('projet')) ? Projet::trouver(paramGet('projet')) : null;
+        $filtres['project_id'] = $projetChoisi ? $projetChoisi->getId() : '';     // projet inexistant -> tous
     }
 
-    // ===== [E6] PAGINATION : calcul du nombre de pages et de l'offset =====
-    // on compte d'abord pour savoir combien il y a de pages
+    // est-ce qu'au moins un filtre est rempli (projet compris) ?
+    $filtreActif = count(array_filter($filtres)) > 0;
+
+    // ===== [E6] TRI : liste blanche côté serveur (Tache::COLONNES_TRI), sinon tri par Réf. croissante =====
+    $tri  = array_key_exists(paramGet('sort'), Tache::COLONNES_TRI) ? paramGet('sort') : 'id';
+    $sens = paramGet('order') === 'desc' ? 'desc' : 'asc';
+    $nomsTri = ['id' => 'Réf.', 'titre' => 'Titre', 'projet' => 'Projet', 'priorite' => 'Priorité',
+                'statut' => 'Statut', 'debut' => 'Début', 'echeance' => 'Échéance'];
+
+    // ===== [E6] PAGINATION : 10, 20 ou 30 tâches par page (10 par défaut), page bornée plus bas =====
+    $choixParPage = [10, 20, 30];
+    $parPage = in_array((int)paramGet('limit'), $choixParPage, true) ? (int)paramGet('limit') : 10;
+    $page = ctype_digit(paramGet('page')) ? (int)paramGet('page') : 1;
+
     $total = Tache::compter($filtres, $utilisateur);
     $nbPages = max(1, (int)ceil($total / $parPage));
-    $page = min(max(1, $page), $nbPages);          // page hors limites (ex : page=99) -> ramenée dans les limites
-    $offset = ($page - 1) * $parPage;              // ex : page 3 avec 20 par page -> on saute les 40 premières
-    // ===== fin [E6] =====
+    $page = min(max(1, $page), $nbPages);          // page=0 ou page=99 -> ramenée entre 1 et la dernière page
+    $offset = ($page - 1) * $parPage;
 
     // l'admin voit les taches de tout le monde, les autres seulement les leurs (géré dans l'objet Tache)
-    // [E6] on envoie en plus le tri, le sens, le nombre par page et l'offset
     $result = Tache::lister($filtres, $utilisateur, $tri, $sens, $parPage, $offset);   // tableau d'objets Tache
     $personnes = $utilisateur->estAdmin() ? User::proprietaires() : [];               // tableau d'objets User
 
-    // ===== [E6] LIENS : garder les filtres, le tri et la page d'un clic à l'autre =====
-    // construit un lien vers la liste à partir de l'URL actuelle ($_GET)
+    // ===== LIENS : TOUS les paramètres actifs sont repris d'un clic à l'autre =====
+    // (valeurs déjà vérifiées ; les valeurs par défaut ne sont pas écrites dans l'URL)
+    $paramsActifs = [
+        'projet'       => $filtres['project_id'],
+        'priority'     => $filtres['priority'],
+        'status'       => $filtres['status'],
+        'user_id'      => $filtres['user_id'],
+        'date_from'    => $filtres['date_from'],
+        'date_to'      => $filtres['date_to'],
+        'echeance'     => $filtres['echeance'],
+        'commentaires' => $filtres['commentaires'],
+        'sort'         => $tri !== 'id' ? $tri : '',
+        'order'        => $sens !== 'asc' ? $sens : '',
+        'limit'        => $parPage !== 10 ? $parPage : '',
+        'page'         => $page > 1 ? $page : '',
+    ];
+
+    // le SEUL helper qui fabrique les liens de la liste (tri, pagination) : urlTaches() de include/urls.php
     // $changements = ce qu'on veut modifier, ex : ['page' => 3]
-    // http_build_query() fabrique "cle=valeur&cle2=valeur2" en encodant les caractères spéciaux
     function urlListe($changements){
-        return './index.php?'.http_build_query(array_merge($_GET, $changements));
+        global $paramsActifs;
+        return urlTaches(array_merge($paramsActifs, $changements));
     }
 
     // en-tête de colonne cliquable pour trier
@@ -76,61 +85,64 @@
     function lienTri($cle, $texte, $tri, $sens){
         $actif = $tri === $cle;
         $nouveauSens = ($actif && $sens === 'asc') ? 'desc' : 'asc';
-        $fleche = $actif ? ($sens === 'asc' ? ' ▲' : ' ▼') : ' <span class="sort-hint">↕</span>';
-        $titre = $actif && $sens === 'asc' ? 'Trier par ordre décroissant' : 'Trier par ordre croissant';
+        $fleche = $actif ? ($sens === 'asc' ? ' <span aria-hidden="true">▲</span>' : ' <span aria-hidden="true">▼</span>')
+                         : ' <span class="sort-hint" aria-hidden="true">↕</span>';
+        $titre = 'Trier par '.mb_strtolower($texte).' ('.($nouveauSens === 'asc' ? 'croissant' : 'décroissant').')';
         // htmlspecialchars : le lien contient des valeurs de l'URL -> on l'échappe (protection XSS)
-        return '<a href="'.htmlspecialchars(urlListe(['sort' => $cle, 'order' => $nouveauSens, 'page' => 1])).'"'
+        return '<a href="'.htmlspecialchars(urlListe(['sort' => $cle, 'order' => $nouveauSens, 'page' => ''])).'"'
              .' class="sort-link'.($actif ? ' sort-active' : '').'" title="'.$titre.'">'.$texte.$fleche.'</a>';
     }
-    // ===== fin [E6] =====
+    // attribut aria-sort de l'en-tête : annonce le tri en cours aux lecteurs d'écran
+    function ariaSort($cle, $tri, $sens){
+        return $tri === $cle ? ' aria-sort="'.($sens === 'asc' ? 'ascending' : 'descending').'"' : '';
+    }
 
-    // [Projet] paramètres à garder quand on change de projet : filtres, tri et nombre par page
-    // (valeurs déjà vérifiées plus haut ; la page, elle, revient à 1)
-    $aGarder = array_filter([
-        'priority'  => $filtres['priority'],
-        'status'    => $filtres['status'],
-        'user_id'   => $filtres['user_id'],
-        'date_from' => $filtres['date_from'],
-        'date_to'   => $filtres['date_to'],
-        'sort'      => $tri,
-        'order'     => $sens,
-        'limit'     => $parPage,
-    ]);
+    // pages affichées dans la pagination : 1 … 4 5 [6] 7 8 … 20 (null = « … »)
+    function pagesAffichees($page, $nbPages){
+        $pages = [];
+        for ($i = 1; $i <= $nbPages; $i++) {
+            if ($i == 1 || $i == $nbPages || abs($i - $page) <= 2) {
+                $pages[] = $i;
+            } elseif (end($pages) !== null) {
+                $pages[] = null;
+            }
+        }
+        return $pages;
+    }
+
+    // pour revenir sur cette même liste après une suppression (champ caché "retour")
+    $retourListe = http_build_query(array_filter($paramsActifs, function ($v) { return $v !== ''; }));
+
+    $afficherProjet = !$projetChoisi && $filtres['project_id'] !== 'aucun';   // colonne inutile si un seul projet
+    $nomProjet = $projetChoisi ? $projetChoisi->getName() : ($filtres['project_id'] === 'aucun' ? 'Sans projet' : null);
 ?>
 
-<!-- ===== [Projet] liste déroulante des projets, au milieu de la page, au-dessus des filtres ===== -->
-<form method="get" action="./index.php" class="project-picker">
-    <?php foreach ($aGarder as $nom => $valeur) { ?>
-        <input type="hidden" name="<?= $nom ?>" value="<?= htmlspecialchars($valeur) ?>" />
-    <?php } ?>
-    <label for="f-projet">Projet</label>
-    <!-- onchange : la liste se met à jour dès qu'on choisit un projet -->
-    <select name="projet" id="f-projet" onchange="this.form.submit()">
-        <option value="">Tous les projets</option>
-        <?php foreach ($projets as $projet) { ?>
-            <option value="<?= $projet->getId() ?>" <?= $filtres['project_id'] === $projet->getId() ? 'selected' : '' ?>><?= htmlspecialchars($projet->getName()) ?></option>
-        <?php } ?>
-    </select>
-    <!-- sans JavaScript, un bouton pour valider le choix -->
-    <noscript><input type="submit" value="Afficher" /></noscript>
-</form>
+<div class="page-title">
+    <h1>Mes tâches<?php if ($nomProjet !== null) { ?> <small>· <?= htmlspecialchars($nomProjet) ?></small><?php } ?></h1>
+    <!-- [Projet] le projet choisi est déjà sélectionné dans le formulaire d'ajout -->
+    <a href="./addTask.php<?= $projetChoisi ? '?projet='.$projetChoisi->getId() : '' ?>" class="add-button">+ Ajouter une tâche</a>
+</div>
+
 <?php if ($projetChoisi && $projetChoisi->getDescription() !== '') { ?>
     <p class="project-description"><?= htmlspecialchars($projetChoisi->getDescription()) ?></p>
 <?php } ?>
-<!-- ===== fin [Projet] ===== -->
 
-<!-- [Projet] le projet choisi est déjà sélectionné dans le formulaire d'ajout -->
-<a href="./addTask.php<?= $projetChoisi ? '?projet='.$projetChoisi->getId() : '' ?>">Ajouter une tache</a>
+<!-- UN SEUL formulaire GET pour tous les filtres (projet compris) : ils se cumulent -->
+<form method="get" action="./index.php" class="filters" role="search" aria-label="Filtrer les tâches">
+    <!-- on garde le tri choisi quand on filtre (la page, elle, revient à 1) -->
+    <?php if ($paramsActifs['sort'] !== '') { ?><input type="hidden" name="sort" value="<?= $tri ?>" /><?php } ?>
+    <?php if ($paramsActifs['order'] !== '') { ?><input type="hidden" name="order" value="<?= $sens ?>" /><?php } ?>
 
-<!-- filtres : on peut en remplir plusieurs, ils se cumulent -->
-<form method="get" action="./index.php" class="filters">
-    <!-- [E6] champs cachés : on garde le tri choisi quand on filtre (la page, elle, revient à 1) -->
-    <input type="hidden" name="sort" value="<?= $tri ?>" />
-    <input type="hidden" name="order" value="<?= $sens ?>" />
-    <!-- [Projet] on garde aussi le projet choisi -->
-    <?php if ($projetChoisi) { ?>
-        <input type="hidden" name="projet" value="<?= $projetChoisi->getId() ?>" />
-    <?php } ?>
+    <div class="form">
+        <label for="f-projet">Projet</label>
+        <select name="projet" id="f-projet">
+            <option value="">Tous les projets</option>
+            <?php foreach ($projets as $projet) { ?>
+                <option value="<?= $projet->getId() ?>" <?= $filtres['project_id'] === $projet->getId() ? 'selected' : '' ?>><?= htmlspecialchars($projet->getName()) ?></option>
+            <?php } ?>
+            <option value="aucun" <?= $filtres['project_id'] === 'aucun' ? 'selected' : '' ?>>Sans projet</option>
+        </select>
+    </div>
 
     <div class="form">
         <label for="f-priority">Priorité</label>
@@ -166,6 +178,16 @@
     <?php } ?>
 
     <div class="form">
+        <label for="f-echeance">Échéance</label>
+        <select name="echeance" id="f-echeance">
+            <option value="">Toutes</option>
+            <?php foreach (Tache::FILTRES_ECHEANCE as $valeur => $texte) { ?>
+                <option value="<?= $valeur ?>" <?= $filtres['echeance'] === $valeur ? 'selected' : '' ?>><?= $texte ?></option>
+            <?php } ?>
+        </select>
+    </div>
+
+    <div class="form">
         <label for="f-from">Échéance du</label>
         <input type="date" name="date_from" id="f-from" value="<?= $filtres['date_from'] ?>" />
     </div>
@@ -174,23 +196,25 @@
         <input type="date" name="date_to" id="f-to" value="<?= $filtres['date_to'] ?>" />
     </div>
 
+    <div class="form form-check">
+        <input type="checkbox" name="commentaires" id="f-commentaires" value="1" <?= $filtres['commentaires'] ? 'checked' : '' ?> />
+        <label for="f-commentaires">Avec commentaires</label>
+    </div>
+
     <!-- [E6] PAGINATION : choix du nombre de taches par page -->
     <div class="form">
         <label for="f-limit">Afficher</label>
-        <!-- onchange : la liste se met à jour dès qu'on change la valeur, sans cliquer sur Filtrer -->
-        <select name="limit" id="f-limit" onchange="this.form.submit()">
+        <select name="limit" id="f-limit">
             <?php foreach ($choixParPage as $nb) { ?>
                 <option value="<?= $nb ?>" <?= $parPage === $nb ? 'selected' : '' ?>><?= $nb ?> par page</option>
             <?php } ?>
         </select>
     </div>
-    <!-- fin [E6] -->
 
     <div class="filters-actions">
-        <input type="submit" value="Filtrer" />
+        <button type="submit" class="small-button">Filtrer</button>
         <?php if ($filtreActif) { ?>
-            <!-- [Projet] on vide les filtres mais on reste sur le projet choisi -->
-            <a href="./index.php<?= $projetChoisi ? '?projet='.$projetChoisi->getId() : '' ?>">Réinitialiser</a>
+            <a href="./index.php">Réinitialiser</a>
         <?php } ?>
     </div>
 </form>
@@ -199,94 +223,115 @@
 <div class="tasks-layout<?= $projetChoisi ? ' with-members' : '' ?>">
 <div class="tasks-main">
 
-<!-- [E6] PAGINATION : position dans la liste, ex "Tâches 11 à 20 sur 25" -->
-<p class="filters-count">
-    <?php if ($total > 0) { ?>
-        Tâches <?= $offset + 1 ?> à <?= $offset + count($result) ?> sur <?= $total ?><?= $filtreActif ? ' correspondant aux filtres' : '' ?>
-    <?php } ?>
-</p>
-
 <?php if ($total == 0) { ?>
-    <p><?= $filtreActif ? 'Aucune tâche ne correspond à ces filtres.' : ($projetChoisi ? 'Aucune tâche dans ce projet.' : 'Aucune tâche pour le moment.') ?></p>
+    <div class="empty-state">
+        <p><?= $filtreActif ? 'Aucune tâche ne correspond à ces filtres.' : 'Aucune tâche pour le moment.' ?></p>
+        <?php if ($filtreActif) { ?>
+            <a href="./index.php">Réinitialiser les filtres</a>
+        <?php } else { ?>
+            <a href="./addTask.php" class="add-button">Ajouter une tâche</a>
+        <?php } ?>
+    </div>
 <?php } else { ?>
-    <table style="border:solid 1px #111">
-        <tr>
-            <!-- [E6] TRI : en-têtes cliquables (N°, Statut, Début) -->
-            <th><?= lienTri('id', 'N°', $tri, $sens) ?></th>
-            <th>Titre</th>
-            <!-- [Projet] colonne Projet seulement quand on affiche tous les projets -->
-            <?php if (!$projetChoisi) { ?><th>Projet</th><?php } ?>
-            <th>Description</th>
-            <th><?= lienTri('statut', 'Statut', $tri, $sens) ?></th>
-            <th>Priorité</th>
-            <th><?= lienTri('debut', 'Début', $tri, $sens) ?></th>
-            <th>Échéance</th>
-            <?php if ($utilisateur->estAdmin()) { ?><th>Personne</th><?php } ?>
-            <th></th>
-        </tr>
-        <?php foreach ($result as $task) { ?>
-            <tr style="border:solid 1px #111">
-                <!-- [E6] N° sans trous (calculé dans Tache::lister), le lien utilise toujours le vrai id -->
-                <td><?= $task->getNumero() ?></td>
-                <td><a href="./task.php?id=<?= $task->getId() ?>"><?= htmlspecialchars($task->getTitle()) ?></a></td>
-                <?php if (!$projetChoisi) { ?>
-                    <td><?= $task->getProjectName() !== null ? htmlspecialchars($task->getProjectName()) : '-' ?></td>
+    <!-- sur téléphone (< 700 px) chaque ligne devient une carte (voir style.css) -->
+    <table class="tasks-table">
+        <!-- la légende du tableau dit ce qu'on regarde : position, filtres, tri -->
+        <caption>
+            Tâches <?= $offset + 1 ?> à <?= $offset + count($result) ?> sur <?= $total ?><?= $filtreActif ? ' correspondant aux filtres' : '' ?>,
+            triées par <?= mb_strtolower($nomsTri[$tri]) ?> (<?= $sens === 'asc' ? 'croissant' : 'décroissant' ?>)
+        </caption>
+        <thead>
+            <tr>
+                <th scope="col"<?= ariaSort('id', $tri, $sens) ?>><?= lienTri('id', 'Réf.', $tri, $sens) ?></th>
+                <th scope="col" class="col-title"<?= ariaSort('titre', $tri, $sens) ?>><?= lienTri('titre', 'Titre', $tri, $sens) ?></th>
+                <!-- [Projet] colonne Projet seulement quand on affiche tous les projets -->
+                <?php if ($afficherProjet) { ?><th scope="col"<?= ariaSort('projet', $tri, $sens) ?>><?= lienTri('projet', 'Projet', $tri, $sens) ?></th><?php } ?>
+                <th scope="col">Description</th>
+                <th scope="col"<?= ariaSort('statut', $tri, $sens) ?>><?= lienTri('statut', 'Statut', $tri, $sens) ?></th>
+                <th scope="col"<?= ariaSort('priorite', $tri, $sens) ?>><?= lienTri('priorite', 'Priorité', $tri, $sens) ?></th>
+                <th scope="col"<?= ariaSort('debut', $tri, $sens) ?>><?= lienTri('debut', 'Début', $tri, $sens) ?></th>
+                <th scope="col"<?= ariaSort('echeance', $tri, $sens) ?>><?= lienTri('echeance', 'Échéance', $tri, $sens) ?></th>
+                <?php if ($utilisateur->estAdmin()) { ?><th scope="col">Personne</th><?php } ?>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+        </thead>
+        <tbody>
+        <?php foreach ($result as $task) { $enRetard = $task->estEnRetard(); ?>
+            <tr<?= $enRetard ? ' class="is-late"' : '' ?>>
+                <!-- [E6] Réf. sans trous (calculée dans Tache::lister), le lien utilise toujours le vrai id -->
+                <td data-label="Réf." class="cell-ref"><?= $task->getNumero() ?></td>
+                <td data-label="Titre" class="col-title"><a href="./task.php?id=<?= $task->getId() ?>"><?= htmlspecialchars($task->getTitle()) ?></a></td>
+                <?php if ($afficherProjet) { ?>
+                    <td data-label="Projet"><?= $task->getProjectName() !== null ? htmlspecialchars($task->getProjectName()) : '<span class="muted">Aucun projet</span>' ?></td>
                 <?php } ?>
-                <td><?= htmlspecialchars($task->getDescription()) ?></td>
-                <td><?= $task->getStatutLabel() ?></td>
-                <td><?= $task->getPrioriteLabel() ?></td>
-                <!-- [E6] date de début ("-" si la tache n'a pas encore commencé) -->
-                <td><?= $task->getStartDate() ? date('d/m/Y', strtotime($task->getStartDate())) : '-' ?></td>
-                <td><?= $task->getDueDate() ? date('d/m/Y', strtotime($task->getDueDate())) : '-' ?></td>
+                <!-- description coupée à 2 lignes (texte complet au survol et sur la page de la tâche) -->
+                <td data-label="Description">
+                    <?php if ($task->getDescription() !== '') { ?>
+                        <span class="truncate-2" title="<?= htmlspecialchars($task->getDescription()) ?>"><?= htmlspecialchars($task->getDescription()) ?></span>
+                    <?php } else { ?>
+                        <span aria-hidden="true">—</span><span class="sr-only">Aucune description</span>
+                    <?php } ?>
+                </td>
+                <td data-label="Statut"><?= badgeStatut($task->getStatus()) ?></td>
+                <td data-label="Priorité"><?= badgePriorite($task->getPriority()) ?></td>
+                <td data-label="Début" class="nowrap"><?= dateCourte($task->getStartDate()) ?></td>
+                <td data-label="Échéance" class="nowrap">
+                    <?= dateCourte($task->getDueDate()) ?>
+                    <?php if ($enRetard) { ?><span class="badge badge-late">En retard</span><?php } ?>
+                </td>
 
                 <?php if ($utilisateur->estAdmin()) { ?>
                     <!-- colonne en plus pour l'admin : à qui est la tache -->
-                    <td><?= htmlspecialchars($task->getUsername()) ?></td>
+                    <td data-label="Personne"><?= htmlspecialchars($task->getUsername()) ?></td>
                 <?php } ?>
 
                 <!-- on peut supprimer seulement ses propres taches -->
-                <td>
+                <td class="cell-actions">
                     <?php if ($task->estProprietaire($utilisateur)) { ?>
-                        <!-- formulaire POST + jeton au lieu d'un simple lien (protection CSRF) -->
-                        <form action="deleteTask.php" method="post" class="inline-form" onsubmit="return confirm('Supprimer cette tâche ?')">
+                        <!-- formulaire POST + jeton (protection CSRF) ; la confirmation se fait dans une boîte de dialogue -->
+                        <form action="deleteTask.php" method="post" class="inline-form js-delete-form" data-titre="<?= htmlspecialchars($task->getTitle()) ?>">
                             <?= csrfField() ?>
                             <input type="hidden" name="id" value="<?= $task->getId() ?>" />
-                            <button type="submit" class="link-button">supprimer</button>
+                            <input type="hidden" name="retour" value="<?= htmlspecialchars($retourListe) ?>" />
+                            <button type="submit" class="danger" aria-label="Supprimer la tâche <?= htmlspecialchars($task->getTitle()) ?>">Supprimer</button>
                         </form>
                     <?php } ?>
                 </td>
             </tr>
         <?php } ?>
+        </tbody>
     </table>
 
-    <!-- ===== [E6] PAGINATION : barre « Précédent 1 2 3 Suivant » (affichée seulement s'il y a plus d'une page) ===== -->
+    <!-- ===== PAGINATION : « Première ‹ 1 … 4 5 [6] 7 8 … 20 › Dernière » (si plus d'une page) ===== -->
     <?php if ($nbPages > 1) { ?>
-        <nav class="pagination" aria-label="Pages">
-            <!-- "Précédent" désactivé sur la première page -->
+        <nav class="pagination" aria-label="Pagination des tâches">
             <?php if ($page > 1) { ?>
-                <a href="<?= htmlspecialchars(urlListe(['page' => $page - 1])) ?>">« Précédent</a>
+                <a href="<?= htmlspecialchars(urlListe(['page' => ''])) ?>" aria-label="Première page">« Première</a>
+                <a href="<?= htmlspecialchars(urlListe(['page' => $page - 1 > 1 ? $page - 1 : ''])) ?>" rel="prev" aria-label="Page précédente">‹ Précédente</a>
             <?php } else { ?>
-                <span class="disabled">« Précédent</span>
+                <span class="disabled" aria-hidden="true">« Première</span>
+                <span class="disabled" aria-hidden="true">‹ Précédente</span>
             <?php } ?>
 
-            <!-- un lien par page, la page courante est mise en évidence -->
-            <?php for ($i = 1; $i <= $nbPages; $i++) { ?>
-                <?php if ($i == $page) { ?>
-                    <span class="current" aria-current="page"><?= $i ?></span>
+            <?php foreach (pagesAffichees($page, $nbPages) as $i) { ?>
+                <?php if ($i === null) { ?>
+                    <span class="disabled" aria-hidden="true">…</span>
+                <?php } elseif ($i == $page) { ?>
+                    <span class="current" aria-current="page"><span class="sr-only">Page </span><?= $i ?></span>
                 <?php } else { ?>
-                    <a href="<?= htmlspecialchars(urlListe(['page' => $i])) ?>"><?= $i ?></a>
+                    <a href="<?= htmlspecialchars(urlListe(['page' => $i > 1 ? $i : ''])) ?>" aria-label="Page <?= $i ?>"><?= $i ?></a>
                 <?php } ?>
             <?php } ?>
 
-            <!-- "Suivant" désactivé sur la dernière page -->
             <?php if ($page < $nbPages) { ?>
-                <a href="<?= htmlspecialchars(urlListe(['page' => $page + 1])) ?>">Suivant »</a>
+                <a href="<?= htmlspecialchars(urlListe(['page' => $page + 1])) ?>" rel="next" aria-label="Page suivante">Suivante ›</a>
+                <a href="<?= htmlspecialchars(urlListe(['page' => $nbPages])) ?>" aria-label="Dernière page">Dernière »</a>
             <?php } else { ?>
-                <span class="disabled">Suivant »</span>
+                <span class="disabled" aria-hidden="true">Suivante ›</span>
+                <span class="disabled" aria-hidden="true">Dernière »</span>
             <?php } ?>
         </nav>
     <?php } ?>
-    <!-- ===== fin [E6] ===== -->
 <?php } ?>
 </div><!-- fin .tasks-main -->
 

@@ -33,10 +33,22 @@ class Tache
     // [E6] LISTE BLANCHE des tris : valeur dans l'URL (?sort=...) => vraie colonne SQL
     // un nom de colonne ne peut pas être un paramètre ":xxx", donc on n'écrit JAMAIS la valeur de l'URL dans le SQL
     const COLONNES_TRI = [
-        'id'     => 'tasks.id',
-        'debut'  => 'tasks.start_date',
-        'statut' => 'tasks.status',
+        'id'       => 'tasks.id',
+        'titre'    => 'tasks.title',
+        'projet'   => 'projects.name',
+        'priorite' => 'tasks.priority',
+        'statut'   => 'tasks.status',          // ENUM : trié dans l'ordre du cycle de vie
+        'debut'    => 'tasks.start_date',
+        'echeance' => 'tasks.due_date',
     ];
+    // colonnes qui peuvent être vides : les tâches sans valeur sont toujours à la fin
+    const COLONNES_TRI_NULLABLES = ['projects.name', 'tasks.start_date', 'tasks.due_date'];
+
+    // statuts "fermés" : une tâche terminée ou abandonnée n'est jamais en retard
+    const STATUTS_FERMES = ['done', 'abandoned'];
+
+    // filtre ?echeance=... : tâches en retard, ou à rendre dans les 7 jours
+    const FILTRES_ECHEANCE = ['retard' => 'En retard', 'semaine' => 'Échéance sous 7 jours'];
 
     // ===================================================================
     //  ATTRIBUTS : une colonne de la table tasks = un attribut
@@ -119,6 +131,23 @@ class Tache
         return $erreurs;
     }
 
+    // l'échéance ne peut pas être avant la date de début (vérifié à la création, voir sendTask.php)
+    public function validerDates()
+    {
+        if ($this->startDate !== null && $this->dueDate !== null
+            && substr($this->startDate, 0, 10) > $this->dueDate) {     // AAAA-MM-JJ : comparable comme du texte
+            return ["L'échéance doit être le même jour ou après la date de début"];
+        }
+        return [];
+    }
+
+    // échéance dépassée alors que la tâche n'est ni terminée ni abandonnée
+    public function estEnRetard()
+    {
+        return $this->dueDate !== null && $this->dueDate < date('Y-m-d')
+            && !in_array($this->status, self::STATUTS_FERMES, true);
+    }
+
     // seul le propriétaire peut modifier / supprimer la tâche (l'admin peut juste la voir)
     public function estProprietaire($utilisateur)
     {
@@ -133,11 +162,17 @@ class Tache
     // CREATE : enregistre une nouvelle tâche, renvoie son id
     public function ajouter()
     {
-        BDD::requete("INSERT INTO tasks (user_id, project_id, title, description) VALUES (:user_id, :project_id, :title, :description)", [
+        $sql = "INSERT INTO tasks (user_id, project_id, title, description, status, priority, start_date, due_date)
+                VALUES (:user_id, :project_id, :title, :description, :status, :priority, :start_date, :due_date)";
+        BDD::requete($sql, [
             'user_id'     => $this->userId,
             'project_id'  => $this->projectId,
             'title'       => $this->title,
             'description' => $this->description,
+            'status'      => $this->status,
+            'priority'    => $this->priority,
+            'start_date'  => $this->startDate,
+            'due_date'    => $this->dueDate,
         ]);
         $this->id = BDD::dernierId();
         return $this->id;
@@ -206,9 +241,26 @@ class Tache
             $where .= " AND tasks.user_id = :user_id";          // l'admin peut filtrer par personne
             $params['user_id'] = $filtres['user_id'];
         }
-        if (!empty($filtres['project_id'])) {
+        if (($filtres['project_id'] ?? '') === 'aucun') {
+            $where .= " AND tasks.project_id IS NULL";          // tâches rattachées à aucun projet
+        } elseif (!empty($filtres['project_id'])) {
             $where .= " AND tasks.project_id = :project_id";    // liste déroulante des projets
             $params['project_id'] = $filtres['project_id'];
+        }
+        if (($filtres['echeance'] ?? '') !== '') {
+            // en retard : échéance passée ; semaine : échéance entre aujourd'hui et dans 7 jours
+            // dans les deux cas la tâche est encore ouverte (ni terminée ni abandonnée)
+            $where .= " AND tasks.status NOT IN ('done', 'abandoned')";
+            if ($filtres['echeance'] === 'retard') {
+                $where .= " AND tasks.due_date < :aujourdhui";
+            } else {
+                $where .= " AND tasks.due_date BETWEEN :aujourdhui AND :dans7jours";
+                $params['dans7jours'] = date('Y-m-d', strtotime('+7 days'));
+            }
+            $params['aujourdhui'] = date('Y-m-d');
+        }
+        if (!empty($filtres['commentaires'])) {
+            $where .= " AND EXISTS (SELECT 1 FROM comments WHERE comments.task_id = tasks.id)";
         }
         if (!empty($filtres['priority'])) {
             $where .= " AND tasks.priority = :priority";
@@ -252,7 +304,9 @@ class Tache
             $params['me_numero'] = $utilisateur->getId();       // un paramètre ne peut servir qu'une fois
         }
         // quand un projet est choisi, la numérotation repart de 1 dans ce projet
-        if (!empty($filtres['project_id'])) {
+        if (($filtres['project_id'] ?? '') === 'aucun') {
+            $numero .= " AND t2.project_id IS NULL";
+        } elseif (!empty($filtres['project_id'])) {
             $numero .= " AND t2.project_id = :projet_numero";
             $params['projet_numero'] = $filtres['project_id'];
         }
@@ -262,9 +316,9 @@ class Tache
                 FROM tasks
                 JOIN users ON users.id = tasks.user_id
                 LEFT JOIN projects ON projects.id = tasks.project_id".$where;
-        if ($colonne === 'tasks.start_date') {
-            // les tâches pas encore commencées sont toujours à la fin
-            $sql .= " ORDER BY tasks.start_date IS NULL, tasks.start_date $sens, tasks.id $sens";
+        if (in_array($colonne, self::COLONNES_TRI_NULLABLES, true)) {
+            // sans projet / pas encore commencée / sans échéance : toujours à la fin
+            $sql .= " ORDER BY $colonne IS NULL, $colonne $sens, tasks.id $sens";
         } else {
             // tri secondaire sur l'id : ordre stable d'une page à l'autre
             $sql .= " ORDER BY $colonne $sens, tasks.id $sens";
@@ -322,13 +376,26 @@ class Tache
     // date vide ou invalide -> pas d'échéance (comme avant) ; sinon une vraie date AAAA-MM-JJ
     public function setDueDate($date)
     {
-        $this->dueDate = null;
-        if (!empty($date)) {
-            $d = DateTime::createFromFormat('Y-m-d', $date);
-            if ($d && $d->format('Y-m-d') === $date) {
-                $this->dueDate = $date;
-            }
+        $this->dueDate = self::dateValide($date);
+    }
+
+    // date de début choisie dans le formulaire (AAAA-MM-JJ) ; vide ou invalide -> on ne change rien
+    public function setStartDate($date)
+    {
+        $date = self::dateValide($date);
+        if ($date !== null) {
+            $this->startDate = $date.' 00:00:00';     // colonne DATETIME
         }
+    }
+
+    // renvoie la date si c'est une vraie date AAAA-MM-JJ (pas de 31/02...), sinon null
+    public static function dateValide($date)
+    {
+        if (!is_string($date) || $date === '') {
+            return null;
+        }
+        $d = DateTime::createFromFormat('Y-m-d', $date);
+        return ($d && $d->format('Y-m-d') === $date) ? $date : null;
     }
 }
 ?>

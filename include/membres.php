@@ -1,5 +1,6 @@
 <?php
     require_once(__DIR__."/bdd.php");
+    require_once(__DIR__."/urls.php");
 
     // Fonctions communes aux scripts sendMember.php, updateMember.php et deleteMember.php
     // (les règles et les requêtes sont dans l'objet Membre : classes/Membre.php)
@@ -10,19 +11,10 @@
      * On ne garde que les paramètres connus de la liste : l'adresse ne peut pas mener ailleurs.
      */
     function urlRetourListe($projectId, $retour){
-        $params = [];
-        if (is_string($retour)) {
-            parse_str($retour, $params);
-        }
-        $autorises = ['priority', 'status', 'user_id', 'date_from', 'date_to', 'sort', 'order', 'limit', 'page'];
-        $garde = [];
-        foreach ($autorises as $nom) {
-            if (isset($params[$nom]) && is_string($params[$nom]) && $params[$nom] !== '') {
-                $garde[$nom] = $params[$nom];
-            }
-        }
-        $garde['projet'] = $projectId;
-        return './index.php?'.http_build_query($garde).'#membres';
+        // urlTaches() (include/urls.php) ne garde que les paramètres connus de la liste
+        $params = paramsDepuisRetour($retour);
+        $params['projet'] = $projectId;
+        return urlTaches($params).'#membres';
     }
 
     // message affiché une seule fois en haut du panneau des membres (rangé dans la session)

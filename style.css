@@ -6,7 +6,10 @@
     --black-color: #1C1C1F;
     --border-color: rgba(57, 64, 84, 0.2);
     --section-width: 1200px;
-
+    /* version foncée de --bg2-color pour le TEXTE et les fonds sous du texte blanc :
+       #5DA5B3 sur blanc = contraste 2,6:1 (refusé en AA) ; #2B6874 sur blanc = 6,3:1 (AA) */
+    --bg2-dark-color: #2B6874;
+    --danger-color: #A3262F;     /* rouge des suppressions : 7,1:1 sur blanc */
 }
 
 @font-face {
@@ -91,14 +94,60 @@ body {
     background-color: var(--bg-color);
     color: var(--black-color);
     font-family: sans-serif;
-    max-width: 900px;
-    margin: 40px auto;
+    max-width: var(--section-width);    /* 1200 px sur grand écran (avant : 900 px, trop étroit pour le tableau) */
+    margin: 0 auto 40px;
     padding: 0 16px;
+}
+
+/* focus clavier bien visible partout (liens, boutons, champs) */
+:focus-visible {
+    outline: 3px solid var(--grey-color);
+    outline-offset: 2px;
+    border-radius: 3px;
+}
+
+/* texte lu par les lecteurs d'écran mais invisible à l'écran */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.muted {
+    color: var(--grey-color);
+}
+.nowrap {
+    white-space: nowrap;
+}
+
+/* bouton de suppression (rouge, texte + bordure) ; les petits boutons ronds .icon-button.danger gardent leur taille */
+.danger {
+    padding: 4px 14px;
+    border-radius: 45px;
+    border: 2px solid var(--danger-color);
+    background-color: white;
+    color: var(--danger-color);
+    font-weight: bold;
+    font-family: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition-duration: 200ms;
+}
+.danger:hover,
+.danger:focus-visible {
+    background-color: var(--danger-color);
+    color: white;
 }
 
 /* les liens */
 a {
-    color: var(--bg2-color);
+    color: var(--bg2-dark-color);
     font-weight: bold;
     text-decoration: none;
 }
@@ -123,29 +172,8 @@ tr:hover {
     background-color: var(--lightgrey-color);
 }
 
-/* ===== [Projet] liste déroulante des projets, centrée au-dessus des filtres ===== */
-.project-picker {
-    display: flex;
-    justify-content: center;    /* au milieu de la page */
-    align-items: center;
-    gap: 12px;
-    margin: 20px auto 4px;
-}
-.project-picker label {
-    font-weight: bold;
-    color: var(--grey-color);
-}
-.project-picker select {
-    min-width: 320px;
-    padding: 8px 12px;
-    font-size: 1rem;
-    border: 2px solid var(--bg2-color);
-    border-radius: 8px;
-    background-color: white;
-    cursor: pointer;
-}
+/* [Projet] description du projet choisi (le choix du projet est maintenant dans le formulaire .filters) */
 .project-description {
-    text-align: center;
     color: var(--grey-color);
     font-size: 0.9rem;
     margin: 4px 0 12px;
@@ -183,7 +211,7 @@ tr:hover {
     white-space: nowrap;
 }
 .sort-link.sort-active {
-    color: var(--bg2-color);
+    color: var(--bg2-dark-color);
 }
 .sort-hint {
     color: var(--lightgrey-color);     /* petite flèche discrète sur les colonnes triables pas encore triées */
@@ -205,13 +233,13 @@ tr:hover {
     background-color: white;
 }
 .pagination a:hover {
-    background-color: var(--bg2-color);
+    background-color: var(--bg2-dark-color);
     color: white;
     text-decoration: none;
 }
 .pagination .current {
-    background-color: var(--bg2-color);
-    border-color: var(--bg2-color);
+    background-color: var(--bg2-dark-color);
+    border-color: var(--bg2-dark-color);
     color: white;
     font-weight: bold;
 }
@@ -264,7 +292,7 @@ tr:hover {
     background: none;
     border: none;
     padding: 0;
-    color: var(--bg2-color);
+    color: var(--bg2-dark-color);
     font-weight: bold;
     font-family: inherit;
     font-size: inherit;
@@ -315,7 +343,7 @@ tr:hover {
     color: var(--black-color);
 }
 .badge-reply {
-    background-color: var(--bg2-color);
+    background-color: var(--bg2-dark-color);
     color: white;
 }
 
@@ -394,8 +422,8 @@ body:has(.tasks-layout.with-members) {
 .icon-button:hover,
 .icon-button:focus-visible,
 .icon-button[aria-expanded="true"] {
-    background-color: var(--bg2-color);
-    border-color: var(--bg2-color);
+    background-color: var(--bg2-dark-color);
+    border-color: var(--bg2-dark-color);
     color: white;
 }
 .icon-button.danger:hover,
@@ -405,8 +433,8 @@ body:has(.tasks-layout.with-members) {
 }
 .add-button {
     font-size: 1.1rem;
-    border: 2px solid var(--bg2-color);
-    color: var(--bg2-color);
+    border: 2px solid var(--bg2-dark-color);
+    color: var(--bg2-dark-color);
 }
 
 /* message après un ajout / une modification / un retrait */
@@ -467,7 +495,7 @@ body:has(.tasks-layout.with-members) {
     white-space: nowrap;
 }
 .member-role.is-chef {
-    color: var(--bg2-color);
+    color: var(--bg2-dark-color);
     font-weight: bold;
 }
 .member-actions {
@@ -543,8 +571,8 @@ body:has(.tasks-layout.with-members) {
 .small-button {
     padding: 4px 14px;
     border-radius: 45px;
-    border: 2px solid var(--bg2-color);
-    background-color: var(--bg2-color);
+    border: 2px solid var(--bg2-dark-color);
+    background-color: var(--bg2-dark-color);
     color: white;
     font-weight: bold;
     cursor: pointer;
@@ -552,7 +580,7 @@ body:has(.tasks-layout.with-members) {
 }
 .small-button:hover {
     background-color: white;
-    color: var(--bg2-color);
+    color: var(--bg2-dark-color);
 }
 
 /* tablette et téléphone : le panneau passe sous le tableau, qui garde toute la largeur */
@@ -568,3 +596,580 @@ body:has(.tasks-layout.with-members) {
     }
 }
 /* ===== fin [Membres] ===== */
+
+
+/* =====================================================================
+   En-tête commun des pages connectées (include/nav.php)
+   ===================================================================== */
+.site-header {
+    background-color: white;
+    border-bottom: 1px solid var(--border-color);
+    margin: 0 -16px 24px;
+    padding: 0 16px;
+}
+.main-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    min-height: 56px;
+}
+.main-nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.main-nav ul a {
+    display: inline-block;
+    padding: 8px 14px;
+    border-radius: 6px;
+    color: var(--grey-color);
+}
+.main-nav ul a:hover {
+    background-color: var(--bg-color);
+    text-decoration: none;
+}
+/* page active : fond coloré + soulignement (pas seulement la couleur) */
+.main-nav ul a.is-active {
+    background-color: var(--bg2-dark-color);
+    color: white;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+.nav-user {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--grey-color);
+}
+
+/* titre de page + bouton principal à droite */
+.page-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+h1 {
+    color: var(--black-color);
+    margin: 8px 0 12px;
+}
+h1 small {
+    color: var(--grey-color);
+    font-size: 0.6em;
+    font-weight: normal;
+}
+
+/* bouton principal (lien ou bouton) : « Ajouter une tâche », « Se connecter »... */
+a.add-button,
+button.add-button {
+    display: inline-block;
+    padding: 9px 20px;
+    border-radius: 45px;
+    border: 2px solid var(--bg2-dark-color);
+    background-color: var(--bg2-dark-color);
+    color: white;
+    font-weight: bold;
+    font-size: 0.95rem;
+    font-family: inherit;
+    cursor: pointer;
+    text-decoration: none;
+    transition-duration: 200ms;
+}
+a.add-button:hover,
+button.add-button:hover {
+    background-color: white;
+    color: var(--bg2-dark-color);
+    text-decoration: none;
+}
+a.add-button-secondary {
+    background-color: white;
+    color: var(--bg2-dark-color);
+}
+.secondary-button {
+    background-color: white;
+    color: var(--bg2-dark-color);
+}
+
+/* messages (erreur de connexion, tâche modifiée...) */
+.alert {
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin: 12px 0;
+    border-left: 4px solid;
+}
+.alert p,
+.alert ul {
+    margin: 0;
+}
+.alert ul {
+    padding-left: 20px;
+}
+.alert-error {
+    background-color: #F7E3E5;
+    color: #8A2F38;
+}
+.alert-ok {
+    background-color: #E3F1F3;
+    color: #2E6670;
+}
+
+/* =====================================================================
+   Formulaires (connexion, inscription, ajout de tâche)
+   ===================================================================== */
+.form input[type="text"],
+.form input[type="email"],
+.form input[type="password"],
+.form input[type="date"],
+.form select,
+.form textarea {
+    padding: 7px 10px;
+    border: 1px solid #7C8597;          /* 3,8:1 sur blanc : bord de champ bien visible */
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    background-color: white;
+    color: var(--black-color);
+}
+.form label {
+    font-weight: bold;
+    color: var(--grey-color);
+    margin-bottom: 4px;
+}
+.form small {
+    color: var(--grey-color);
+    margin-top: 3px;
+}
+.form-check {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+}
+.form-check label {
+    margin: 0;
+}
+.form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0 16px;
+}
+.form-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 8px;
+}
+.field-error {
+    color: var(--danger-color) !important;
+    font-weight: bold;
+}
+.auth-page,
+.form-page {
+    max-width: 560px;
+    margin: 40px auto;
+}
+.auth-form,
+.task-form {
+    background-color: white;
+    border-radius: 8px;
+    padding: 20px 24px;
+}
+.auth-form button[type="submit"] {
+    width: 100%;
+}
+
+/* =====================================================================
+   Badges colorés : statuts et priorités (la couleur s'ajoute au texte, elle ne le remplace pas)
+   Toutes les paires texte / fond dépassent 4,5:1 (AA)
+   ===================================================================== */
+.badge {
+    white-space: nowrap;
+    font-weight: bold;
+    letter-spacing: 0;
+}
+.badge-status-new       { background-color: #E3E8F2; color: #2C3A57; }
+.badge-status-doing     { background-color: #D7ECF0; color: #1F5A66; }
+.badge-status-waiting   { background-color: #FBEBCF; color: #6E4300; }
+.badge-status-done      { background-color: #DDF0E1; color: #1E5B2E; }
+.badge-status-abandoned { background-color: #E6E6E6; color: #4A4A4A; text-decoration: line-through; }
+.badge-prio-1 { background-color: #EEF0F4; color: var(--grey-color); }
+.badge-prio-2 { background-color: #E1ECF7; color: #1F4E79; }
+.badge-prio-3 { background-color: #F9E0E2; color: #8A1F2B; }
+.badge-late   { background-color: var(--danger-color); color: white; margin: 2px 0 0 4px; }
+
+/* =====================================================================
+   Liste des tâches (index.php)
+   ===================================================================== */
+.tasks-table {
+    border: 1px solid var(--border-color);
+}
+.tasks-table caption {
+    caption-side: top;              /* la légende annonce le contenu, au-dessus du tableau */
+    text-align: left;
+    padding: 0 0 6px;
+    font-weight: normal;
+    color: var(--grey-color);
+    font-size: 0.85rem;
+}
+.tasks-table th {
+    text-align: left;
+    white-space: nowrap;
+}
+.tasks-table td {
+    vertical-align: top;
+}
+.tasks-table .col-title {
+    min-width: 160px;
+}
+.tasks-table .cell-ref {
+    color: var(--grey-color);
+}
+.cell-actions {
+    white-space: nowrap;
+}
+/* description coupée à 2 lignes */
+.truncate-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: 280px;
+}
+/* tâche en retard : fond rosé + barre rouge à gauche (et le badge « En retard » en texte) */
+.tasks-table tr.is-late,
+.tasks-table tr.is-late:nth-of-type(even) {
+    background-color: #FCEDEE;
+}
+.tasks-table tr.is-late td:first-child {
+    box-shadow: inset 4px 0 0 var(--danger-color);
+}
+.task-infos tr.is-late td {
+    color: var(--danger-color);
+    font-weight: bold;
+}
+.task-infos th {
+    text-align: left;
+    font-weight: normal;
+    color: var(--grey-color);
+}
+.task-delete {
+    margin-top: 12px;
+}
+
+.filters select,
+.filters input[type="date"] {
+    padding: 5px 8px;
+}
+
+.empty-state {
+    background-color: white;
+    border-radius: 8px;
+    padding: 24px;
+    margin: 16px 0;
+    text-align: center;
+}
+
+/* téléphone : le tableau devient une liste de cartes (une carte = une tâche) */
+@media (max-width: 700px) {
+    .tasks-table,
+    .tasks-table tbody,
+    .tasks-table tr,
+    .tasks-table td {
+        display: block;
+        width: auto;
+    }
+    .tasks-table {
+        border: none;
+        background: none;
+    }
+    .tasks-table caption {
+        display: block;
+    }
+    /* les en-têtes sont cachés visuellement mais restent lus ; le tri reste possible avec .filters */
+    .tasks-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+    }
+    .tasks-table tr {
+        background-color: white;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        margin-bottom: 12px;
+        padding: 8px 12px;
+    }
+    .tasks-table tr:nth-of-type(even) {
+        background-color: white;
+    }
+    .tasks-table td {
+        display: grid;
+        grid-template-columns: 100px minmax(0, 1fr);
+        gap: 8px;
+        border: none;
+        padding: 4px 0;
+        text-align: left;
+    }
+    /* le nom de la colonne devant chaque valeur (attribut data-label) */
+    .tasks-table td[data-label]::before {
+        content: attr(data-label);
+        font-weight: bold;
+        color: var(--grey-color);
+    }
+    .tasks-table td.col-title {
+        font-size: 1rem;
+    }
+    .tasks-table tr.is-late td:first-child {
+        box-shadow: none;
+    }
+    .tasks-table tr.is-late {
+        border-left: 4px solid var(--danger-color);
+    }
+    .cell-actions {
+        display: block !important;
+        text-align: right !important;
+    }
+    .truncate-2 {
+        max-width: none;
+    }
+    .main-nav {
+        padding: 8px 0;
+    }
+}
+
+/* =====================================================================
+   Boîte de confirmation de suppression (include/dialogSuppression.php)
+   ===================================================================== */
+.confirm-dialog {
+    border: none;
+    border-radius: 10px;
+    padding: 20px 24px;
+    max-width: 420px;
+    box-shadow: 0 10px 40px rgba(28, 28, 31, 0.3);
+    color: var(--black-color);
+}
+.confirm-dialog::backdrop {
+    background-color: rgba(28, 28, 31, 0.5);
+}
+.confirm-dialog h2 {
+    margin-top: 0;
+    font-size: 1.15rem;
+}
+.dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+/* =====================================================================
+   Tableau de bord (dashboard.php)
+   ===================================================================== */
+.stat-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+    gap: 12px;
+    list-style: none;
+    margin: 0 0 20px;
+    padding: 0;
+}
+.stat-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 14px 16px;
+    background-color: white;
+    border-radius: 8px;
+    border-top: 4px solid var(--lightgrey-color);
+    color: var(--black-color);
+    transition-duration: 200ms;
+}
+.stat-card:hover {
+    text-decoration: none;
+    box-shadow: 0 4px 14px rgba(57, 64, 84, 0.15);
+    transform: translateY(-1px);
+}
+.stat-number {
+    font-size: 2rem;
+    font-weight: bold;
+}
+.stat-label {
+    color: var(--grey-color);
+    font-weight: normal;
+    font-size: 0.9rem;
+}
+.card-done  { border-top-color: #2E7D46; }
+.card-doing { border-top-color: var(--bg2-dark-color); }
+.card-late  { border-top-color: var(--danger-color); }
+.card-late .stat-number { color: var(--danger-color); }
+.card-soon  { border-top-color: #B8730A; }
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+.dashboard-grid-2 {
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+}
+.dashboard-panel {
+    background-color: white;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    min-width: 0;
+}
+.dashboard-grid .dashboard-panel {
+    margin-bottom: 0;
+}
+.dashboard-panel h2 {
+    margin: 0 0 10px;
+    font-size: 1rem;
+    color: var(--grey-color);
+}
+.big-percent {
+    font-size: 2.2rem;
+    font-weight: bold;
+    margin: 0 0 8px;
+}
+
+/* barre de progression */
+.progress {
+    height: 12px;
+    background-color: var(--bg-color);
+    border-radius: 6px;
+    overflow: hidden;
+}
+.progress-bar {
+    display: block;
+    height: 100%;
+    background-color: var(--bg2-dark-color);
+    border-radius: 6px;
+}
+.progress-small {
+    height: 8px;
+    min-width: 80px;
+    flex: 1;
+}
+.cell-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+/* barres horizontales (répartition par statut / priorité) */
+.bar-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.bar-row {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr) 36px;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 4px;
+    border-radius: 6px;
+    color: var(--black-color);
+}
+.bar-row:hover {
+    background-color: var(--bg-color);
+    text-decoration: none;
+}
+.bar-track {
+    height: 10px;
+    background-color: var(--bg-color);
+    border-radius: 5px;
+    overflow: hidden;
+}
+.bar {
+    display: block;
+    height: 100%;
+    border-radius: 5px;
+    min-width: 2px;
+}
+.bar-value {
+    text-align: right;
+}
+.bar-status-new       { background-color: #6B7A99; }
+.bar-status-doing     { background-color: var(--bg2-dark-color); }
+.bar-status-waiting   { background-color: #C98A1B; }
+.bar-status-done      { background-color: #2E7D46; }
+.bar-status-abandoned { background-color: #9A9A9A; }
+.bar-prio-1 { background-color: #8E97AB; }
+.bar-prio-2 { background-color: #3D6FA0; }
+.bar-prio-3 { background-color: var(--danger-color); }
+
+.table-scroll {
+    overflow-x: auto;
+}
+.dashboard-table {
+    margin-top: 0;
+    border: 1px solid var(--border-color);
+}
+.dashboard-table th {
+    text-align: left;
+}
+.dashboard-table td {
+    text-align: left;
+}
+.dashboard-table tfoot th {
+    text-align: left;
+}
+.row-no-project th a {
+    font-style: italic;
+}
+.dashboard-footer {
+    text-align: center;
+}
+
+/* ajustements de largeur : le tableau tient dans 1200 px sans défilement horizontal */
+.tasks-table {
+    letter-spacing: 0;
+}
+.tasks-table th,
+.tasks-table td {
+    padding: 8px 8px;
+}
+.tasks-table .truncate-2 {
+    min-width: 150px;
+}
+.tasks-table .col-title {
+    min-width: 140px;
+}
+.tasks-table .danger {
+    padding: 3px 10px;
+    font-size: 0.8rem;
+}
+
+/* cartes (téléphone) : libellé à gauche, valeurs à droite à leur taille naturelle (badges non étirés) */
+@media (max-width: 700px) {
+    .tasks-table td {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 8px;
+    }
+    .tasks-table td[data-label]::before {
+        flex: 0 0 92px;
+    }
+    .tasks-table td > .truncate-2,
+    .tasks-table td > a {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+}
