@@ -1,9 +1,8 @@
 <?php
-require_once('./include/init.php');
-include_once('./include/tasks.php');
+include('header.php');
+include('./include/tasks.php');
 
 // si l'utilisateur est pas connecté on le renvoie sur le login
-// (avant tout affichage, sinon les redirections ci-dessous ne peuvent plus se faire)
 $utilisateur = User::exigerConnexion();
 
 if (!isset($_GET['id'])) {
@@ -40,41 +39,31 @@ $editCommentId = $_GET['editComment'] ?? null;
 
 // id du commentaire auquel on est en train de répondre (s'il y en a un)
 $replyToId = $_GET['reply'] ?? null;
-
-// [Projet] retour sur la liste du projet de la tâche (aussi après une suppression)
-$paramsRetour = $task->getProjectId() ? ['projet' => $task->getProjectId()] : [];
-
-$titrePage = 'Tâche : '.$task->getTitle();     // échappé dans header.php
-$pageActive = '';                               // menu affiché, aucune entrée active
-include('header.php');
 ?>
 
-<p><a href="<?= htmlspecialchars(urlTaches($paramsRetour)) ?>">← Retour aux tâches</a></p>
+<!-- [Projet] retour sur la liste du projet de la tâche -->
+<p><a href="./index.php<?= $task->getProjectId() ? '?projet='.$task->getProjectId() : '' ?>">← Retour aux tâches</a></p>
 
 <div class="task-page">
 
     <!-- colonne de gauche : infos de la tache -->
     <aside class="task-infos">
         <table>
-            <caption class="sr-only">Informations sur la tâche</caption>
-            <tr><th scope="row">Projet</th><td><?= $task->getProjectName() !== null ? htmlspecialchars($task->getProjectName()) : 'Aucun projet' ?></td></tr>
-            <tr><th scope="row">Propriétaire</th><td><?= htmlspecialchars($task->getUsername()) ?></td></tr>
-            <tr><th scope="row">Statut</th><td><?= badgeStatut($task->getStatus()) ?></td></tr>
-            <tr><th scope="row">Priorité</th><td><?= badgePriorite($task->getPriority()) ?></td></tr>
+            <tr><td>Projet</td><td><?= $task->getProjectName() !== null ? htmlspecialchars($task->getProjectName()) : 'Aucun projet' ?></td></tr>
+            <tr><td>Propriétaire</td><td><?= htmlspecialchars($task->getUsername()) ?></td></tr>
+            <tr><td>Statut</td><td><?= $task->getStatutLabel() ?></td></tr>
+            <tr><td>Priorité</td><td><?= $task->getPrioriteLabel() ?></td></tr>
             <!-- [E6] date de début : remplie automatiquement au passage "En cours" -->
-            <tr><th scope="row">Commencée le</th><td><?= $task->getStartDate() ? date('d/m/Y H:i', strtotime($task->getStartDate())) : 'Pas encore commencée' ?></td></tr>
-            <tr<?= $task->estEnRetard() ? ' class="is-late"' : '' ?>><th scope="row">Échéance</th>
-                <td><?= dateCourte($task->getDueDate()) ?><?= $task->estEnRetard() ? ' <span class="badge badge-late">En retard</span>' : '' ?></td></tr>
-            <tr><th scope="row">Créée le</th><td><?= dateCourte($task->getCreatedAt(), 'd/m/Y H:i') ?></td></tr>
-            <tr><th scope="row">Modifiée le</th><td><?= dateCourte($task->getUpdatedAt(), 'd/m/Y H:i') ?></td></tr>
+            <tr><td>Commencée le</td><td><?= $task->getStartDate() ? date('d/m/Y H:i', strtotime($task->getStartDate())) : 'Pas encore commencée' ?></td></tr>
+            <tr><td>Échéance</td><td><?= $task->getDueDate() ? date('d/m/Y', strtotime($task->getDueDate())) : '-' ?></td></tr>
+            <tr><td>Créée le</td><td><?= date('d/m/Y H:i', strtotime($task->getCreatedAt())) ?></td></tr>
+            <tr><td>Modifiée le</td><td><?= date('d/m/Y H:i', strtotime($task->getUpdatedAt())) ?></td></tr>
         </table>
         <?php if ($isOwner) { ?>
-            <!-- formulaire POST + jeton (protection CSRF) ; confirmation dans une boîte de dialogue (include/dialogSuppression.php) -->
-            <form action="deleteTask.php" method="post" class="js-delete-form task-delete" data-titre="<?= htmlspecialchars($task->getTitle()) ?>">
+            <form action="deleteTask.php" method="post" onsubmit="return confirm('Supprimer cette tâche ?')">
                 <?= csrfField() ?>
                 <input type="hidden" name="id" value="<?= $task->getId() ?>" />
-                <input type="hidden" name="retour" value="<?= htmlspecialchars(http_build_query($paramsRetour)) ?>" />
-                <button type="submit" class="danger">Supprimer la tâche</button>
+                <button type="submit" class="link-button">Supprimer la tâche</button>
             </form>
         <?php } ?>
     </aside>
@@ -83,8 +72,7 @@ include('header.php');
     <main class="task-main">
 
         <section class="task-recap">
-            <?php if (isset($_GET['modifie'])) { echo '<div class="alert alert-ok" role="status">Tâche modifiée</div>'; } ?>
-            <?php if (isset($_GET['cree'])) { echo '<div class="alert alert-ok" role="status">Tâche créée</div>'; } ?>
+            <?php if (isset($_GET['modifie'])) { echo '<p>Tâche modifiée</p>'; } ?>
 
             <?php if (!$modeModif) { ?>
                 <!-- lecture seule -->
@@ -200,6 +188,5 @@ include('header.php');
 </div>
 
 <?php
-include('./include/dialogSuppression.php');
 include('footer.php');
 ?>

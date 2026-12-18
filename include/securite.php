@@ -16,17 +16,11 @@
         return '<input type="hidden" name="csrf_token" value="'.csrfToken().'" />';
     }
 
-    // le formulaire a-t-il été envoyé en POST avec le bon jeton ? (true / false, sans rien arrêter)
-    // utilisé seul par sendLogin.php, pour renvoyer vers le formulaire avec un message clair
-    function csrfValide(){
-        $jeton = $_POST['csrf_token'] ?? '';
-        return $_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SESSION['csrf_token'])
-            && is_string($jeton) && hash_equals($_SESSION['csrf_token'], $jeton);
-    }
-
     // à appeler au début de chaque script de traitement : si le jeton est absent ou faux, on arrête tout
     function checkCsrf(){
-        if (!csrfValide()) {
+        $jeton = $_POST['csrf_token'] ?? '';
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || empty($_SESSION['csrf_token'])
+            || !hash_equals($_SESSION['csrf_token'], $jeton)) {
             http_response_code(403);
             die("Requête refusée (jeton de sécurité invalide). Retournez sur la page et réessayez.");
         }
